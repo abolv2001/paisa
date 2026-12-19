@@ -1,37 +1,64 @@
-import { ArrowDownLeft, ArrowUpRight, ArrowRight, CreditCard, Plus } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Coins,
+  CreditCard,
+  HandCoins,
+  PiggyBank,
+  ShieldCheck,
+} from "lucide-react";
 import Link from "next/link";
 import { TransactionList } from "@/components/transactions/transaction-list";
-import { getFinanceTransactions } from "@/lib/finance/transactions";
+import { getRecentActivities } from "@/lib/finance/transactions";
 
 const quickActions = [
   {
     href: "/transactions/income/new",
-    label: "Add income",
+    label: "Add Income",
     description: "Record money you received",
     icon: ArrowDownLeft,
   },
   {
     href: "/transactions/expense/new",
-    label: "Add expense",
+    label: "Add Expense",
     description: "Record money you spent",
     icon: ArrowUpRight,
   },
   {
-    href: "/loans/new",
-    label: "Add a loan",
-    description: "Save loan details and EMI estimate",
-    icon: Plus,
+    href: "/loans",
+    label: "Add Loan Payment",
+    description: "Choose a loan and record its EMI",
+    icon: CreditCard,
   },
   {
-    href: "/loans",
-    label: "Record EMI",
-    description: "Open a loan to record its payment",
-    icon: CreditCard,
+    href: "/savings/deposit/new",
+    label: "Add Savings Deposit",
+    description: "Add money to a savings account",
+    icon: PiggyBank,
+  },
+  {
+    href: "/lending/new",
+    label: "Add Money Lent",
+    description: "Record money lent to someone",
+    icon: HandCoins,
+  },
+  {
+    href: "/insurance/payments/new",
+    label: "Add Insurance Payment",
+    description: "Record a policy premium payment",
+    icon: ShieldCheck,
+  },
+  {
+    href: "/chitties/payments/new",
+    label: "Add Chitty Payment",
+    description: "Record a chitty installment",
+    icon: Coins,
   },
 ];
 
 export default async function HomePage() {
-  const recentTransactions = await getFinanceTransactions(5);
+  const recentTransactions = await getRecentActivities(5);
 
   return (
     <div className="space-y-8">
@@ -43,8 +70,7 @@ export default async function HomePage() {
           Quick Actions
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-muted sm:text-base">
-          Add your income, expenses, loans, and EMI payments. Paiસ only shows
-          records you enter—there is no sample financial data.
+          Record income, expenses, savings, lending, insurance, and chitty activity.
         </p>
       </header>
 

@@ -32,7 +32,7 @@ On sign-in, “Remember me” keeps the session cookie for 30 days; otherwise it
 
 The initial PostgreSQL schema and per-user RLS policies are in `supabase/migrations/20261219130100_initial_schema.sql`. The migration creates profile, category, transaction, savings, loan, chitty, lending, insurance, and recurring-transaction tables, plus derived balance views. It does not seed financial records. The migration was validated in an isolated PostgreSQL-compatible engine, including profile creation, balance calculations, RLS isolation, and cross-user foreign-key checks.
 
-The initial migration has been applied to the configured Supabase project and verified with read-only checks: all 16 tables have RLS and owner policies, all three balance views exist, the signup profile trigger is installed, existing Auth users have profiles, and authenticated users cannot hard-delete records. Do not run this initial migration again. Apply the additive `supabase/migrations/20261219142200_loan_mutation_idempotency.sql` and `supabase/migrations/20261219150000_transaction_payment_accounts.sql` migrations once each in the Supabase SQL editor before using loan entry or the SIB/KOTAK/CANARA transaction account options.
+The initial migration has been applied to the configured Supabase project and verified with read-only checks: all 16 tables have RLS and owner policies, all three balance views exist, the signup profile trigger is installed, existing Auth users have profiles, and authenticated users cannot hard-delete records. Do not run this initial migration again. Apply each additive migration once in the Supabase SQL editor: `supabase/migrations/20261219142200_loan_mutation_idempotency.sql`, `supabase/migrations/20261219150000_transaction_payment_accounts.sql`, `supabase/migrations/20261219202000_loan_repayment_ledger.sql`, and `supabase/migrations/20261220013000_quick_action_flows.sql`. The loan migration enables bank payment modes and records paid EMIs as expenses; the quick-action migration enables bank modes for savings/lending/insurance/chitty entries and automatically records insurance and chitty payments as expenses.
 
 ## Project structure
 
@@ -41,6 +41,11 @@ src/
   app/
     (app)/      Protected application pages and shell
       loans/    User-owned loans, EMI entries, and payment history
+      reports/  Monthly income, expense, account, and loan summaries
+      savings/  Savings account deposits
+      lending/  Money lent ledger and entry form
+      insurance/ Insurance policy ledger and payment form
+      chitties/ Chitty ledger and payment form
     (auth)/     Sign-in, sign-up, and password recovery pages
     (setup)/    Protected first-time profile setup
     actions/    Authentication, profile, transaction, loan, and EMI Server Actions
@@ -51,9 +56,10 @@ src/
     theme/      Light/dark theme provider and toggle
     transactions/ Income and expense form/history components
     loans/      Loan and EMI payment forms
+    reports/    Expense breakdown chart
   lib/
     auth/       Authentication state and safe redirect helpers
-    finance/    Category definitions, money/EMI calculations, and finance queries
+    finance/    Category definitions, money/EMI calculations, and finance ledgers
     supabase/   Browser/server clients and session refresh helper
                Shared application utilities and navigation config
   proxy.ts      Refreshes Supabase auth cookies for Next.js requests
@@ -63,4 +69,4 @@ supabase/
 
 ## Current scope
 
-Email/password sign-up, sign-in, Remember Me, email confirmation, password recovery, sign-out, and protected app routes are configured. The database schema and RLS are applied to the configured Supabase project. Profile setup saves the user's name and optional contact number. Users can add income and expense entries with built-in or custom categories, and view their own recent transaction history. Loan/EMI tracking supports user-entered loan details, flat/reducing-balance EMI estimates (with an optional lender-provided EMI override), linked payment records, and principal-based outstanding balances. Apply the additive loan idempotency migration before using loan entry in Supabase. Savings, chitty, money-lent, insurance, and the remaining setup steps are not implemented yet. No sample account or transaction data is displayed.
+Email/password sign-up, sign-in, Remember Me, email confirmation, password recovery, sign-out, and protected app routes are configured. The database schema and RLS are applied to the configured Supabase project. Profile setup saves the user's name and optional contact number. Users can add income and expense entries with built-in or custom categories, and view their own recent transaction history. Loan/EMI tracking supports user-entered loan details, flat/reducing-balance EMI estimates (with an optional lender-provided EMI override), EMI repayment records, automatic Loan Payment expenses, and principal-based outstanding balances. Dedicated ledgers show money lent records, insurance policies and premiums, and chitty schedules and paid installments. Savings deposits, money lent, insurance payments, and chitty payments can be recorded from Home quick actions; insurance and chitty payments are also entered as expenses. Reports show month-filtered income and expenses, balances calculated from recorded income and expenses, loan totals, average remaining tenure across active loans, and expense totals by category. Account balances do not include opening balances, savings deposits, money lent, or bank synchronization. Apply the additive migrations before using these features in Supabase. No sample account or transaction data is displayed.

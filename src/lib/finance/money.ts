@@ -22,3 +22,17 @@ export function moneyToPaise(value: string) {
   const [whole, fraction] = normalized.split(".");
   return BigInt(whole) * BigInt("100") + BigInt(fraction);
 }
+
+export function sumMoneyAmounts(values: Array<string | number>) {
+  const total = values.reduce((sum, value) => {
+    const paise = moneyToPaise(String(value));
+    if (paise === null) {
+      throw new Error("Cannot total an invalid monetary amount.");
+    }
+    return sum + paise;
+  }, BigInt("0"));
+
+  return `${total / BigInt("100")}.${(total % BigInt("100"))
+    .toString()
+    .padStart(2, "0")}`;
+}

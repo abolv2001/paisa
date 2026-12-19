@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, Pencil } from "lucide-react";
-import type { FinanceTransaction } from "@/lib/finance/transactions";
+import { ArrowDownLeft, ArrowUpRight, Pencil, PiggyBank } from "lucide-react";
+import type { RecentActivity } from "@/lib/finance/transactions";
 import { formatRupees, formatTransactionDate } from "@/lib/finance/transactions";
 
 export function TransactionList({
   transactions,
 }: {
-  transactions: FinanceTransaction[];
+  transactions: RecentActivity[];
 }) {
   if (transactions.length === 0) {
     return (
@@ -23,7 +23,25 @@ export function TransactionList({
     <ul className="divide-y divide-border">
       {transactions.map((transaction) => {
         const isIncome = transaction.transaction_type === "income";
-        const Icon = isIncome ? ArrowDownLeft : ArrowUpRight;
+        const isSavingsDeposit =
+          transaction.transaction_type === "savings_deposit";
+        const Icon = isIncome
+          ? ArrowDownLeft
+          : isSavingsDeposit
+            ? PiggyBank
+            : ArrowUpRight;
+        const typeLabel = {
+          income: "Income",
+          expense: "Expense",
+          savings_deposit: "Savings deposit",
+          money_lent: "Money lent",
+        }[transaction.transaction_type];
+        const amountPrefix = isIncome
+          ? "+"
+          : transaction.transaction_type === "expense" ||
+              transaction.transaction_type === "money_lent"
+            ? "−"
+            : "";
 
         return (
           <li
@@ -37,7 +55,8 @@ export function TransactionList({
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{transaction.description}</p>
                 <p className="mt-1 truncate text-xs text-muted">
-                  {transaction.category_name} · {formatTransactionDate(transaction.transaction_date)}
+                  {typeLabel} · {formatTransactionDate(transaction.transaction_date)}
+                  {transaction.category_name && ` · ${transaction.category_name}`}
                 </p>
               </div>
             </div>
@@ -47,7 +66,7 @@ export function TransactionList({
                   isIncome ? "text-primary" : "text-foreground"
                 }`}
               >
-                {isIncome ? "+" : "−"}
+                {amountPrefix}
                 {formatRupees(transaction.amount)}
               </p>
               <Link

@@ -89,3 +89,46 @@ export function calculateEmi(
     roundDivide(principal * monthlyRateFixed * factorPower, denominator)
   );
 }
+
+export function calculateLoanPaymentSplit(
+  amountValue: string,
+  outstandingBalanceValue: string,
+  principalValue: string,
+  annualRateValue: string | null,
+  method: string | null
+) {
+  const amount = moneyToPaise(amountValue);
+  const outstandingBalance = moneyToPaise(outstandingBalanceValue);
+  const principal = moneyToPaise(principalValue);
+  const annualRate = normalizeAnnualRate(annualRateValue ?? "0");
+
+  if (
+    amount === null ||
+    outstandingBalance === null ||
+    principal === null ||
+    outstandingBalance <= BigInt("0") ||
+    !annualRate
+  ) {
+    return null;
+  }
+
+  const [wholeRate, fractionRate] = annualRate.split(".");
+  const annualRateUnits =
+    BigInt(wholeRate) * RATE_SCALE + BigInt(fractionRate);
+  const interestBasis =
+    method === "flat" ? principal : outstandingBalance;
+  const interestPaid = roundDivide(
+    interestBasis * annualRateUnits,
+    MONTHLY_RATE_DENOMINATOR
+  );
+  const principalPaid = amount - interestPaid;
+
+  if (principalPaid <= BigInt("0") || principalPaid > outstandingBalance) {
+    return null;
+  }
+
+  return {
+    principalPaid: formatPaise(principalPaid),
+    interestPaid: formatPaise(interestPaid),
+  };
+}

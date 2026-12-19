@@ -1,9 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { PAYMENT_MODES } from "@/lib/finance/categories";
+import { TRANSACTION_PAYMENT_MODES } from "@/lib/finance/categories";
 import {
   calculateEmi,
+  calculateLoanPaymentSplit,
   normalizeAnnualRate,
   type LoanInterestMethod,
 } from "@/lib/finance/loan-calculations";
@@ -37,8 +38,10 @@ function isPositiveInteger(value: string, max: number) {
   return /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max;
 }
 
-function isPaymentMode(value: string): value is keyof typeof PAYMENT_MODES {
-  return Object.hasOwn(PAYMENT_MODES, value);
+function isLoanPaymentMode(
+  value: string
+): value is keyof typeof TRANSACTION_PAYMENT_MODES {
+  return Object.hasOwn(TRANSACTION_PAYMENT_MODES, value);
 }
 
 function hasOnlyStringValues<T extends Record<string, unknown>>(
@@ -354,63 +357,39 @@ export async function createLoanPaymentAction(
   formData: FormData
 ): Promise<LoanFormState> {
   const amountValue = formData.get("amount");
-  const principalValue = formData.get("principalPaid");
-  const interestValue = formData.get("interestPaid");
   const dateValue = formData.get("paymentDate");
   const modeValue = formData.get("paymentMode");
-  const statusValue = formData.get("paymentStatus");
-  const referenceValue = formData.get("reference");
+  const remarksValue = formData.get("remarks");
   const mutationValue = formData.get("clientMutationId");
 
   if (
     typeof amountValue !== "string" ||
-    typeof principalValue !== "string" ||
-    typeof interestValue !== "string" ||
     typeof dateValue !== "string" ||
     typeof modeValue !== "string" ||
-    typeof statusValue !== "string" ||
-    typeof referenceValue !== "string" ||
+    typeof remarksValue !== "string" ||
     typeof mutationValue !== "string" ||
     !UUID_V4.test(loanId)
   ) {
-    return { error: "Complete each payment field with a valid value." };
+    return { error: "Complete the repayment fields with valid values." };
   }
 
   const amount = normalizeMoney(amountValue.trim());
-  const principalPaid = normalizeMoney(principalValue.trim(), true);
-  const interestPaid = normalizeMoney(interestValue.trim(), true);
-  const reference = referenceValue.trim();
+  const remarks = remarksValue.trim();
 
-  if (!amount || !principalPaid || !interestPaid) {
-    return { error: "Enter a valid payment amount and principal/interest split." };
+  if (!amount) {
+    return { error: "Enter a repayment amount greater than zero." };
   }
   if (!isValidDate(dateValue)) {
     return { error: "Choose a valid payment date." };
   }
-  if (!isPaymentMode(modeValue)) {
-    return { error: "Choose a valid payment mode." };
+  if (!isLoanPaymentMode(modeValue)) {
+    return { error: "Choose a valid payment account." };
   }
-  if (!["paid", "pending", "failed"].includes(statusValue)) {
-    return { error: "Choose a valid payment status." };
-  }
-  if (reference.length > 160) {
-    return { error: "Reference must be 160 characters or fewer." };
+  if (remarks.length > 160) {
+    return { error: "Remarks must be 160 characters or fewer." };
   }
   if (!UUID_V4.test(mutationValue)) {
     return { error: "Refresh the page and submit the payment again." };
-  }
-
-  const amountPaise = moneyToPaise(amount);
-  const principalPaise = moneyToPaise(principalPaid);
-  const interestPaise = moneyToPaise(interestPaid);
-  if (
-    amountPaise === null ||
-    principalPaise === null ||
-    interestPaise === null ||
-    principalPaise + interestPaise > amountPaise ||
-    principalPaise + interestPaise === BigInt("0")
-  ) {
-    return { error: "Principal and interest must be positive in total and cannot exceed the payment." };
   }
 
   const supabase = await createClient();
@@ -444,8 +423,9 @@ export async function createLoanPaymentAction(
 
   const { data: loan, error: loanError } = await supabase
     .from("loans")
-    .select("id, status")
+    .select("id, status, principal_amount, annual_interest_rate, interest_method")
     .eq("id", loanId)
+    .eq("user_id", user.id)
     .is("deleted_at", null)
     .maybeSingle();
 
@@ -470,23 +450,36 @@ export async function createLoanPaymentAction(
   const balancePaise = balance
     ? moneyToPaise(String(balance.outstanding_balance))
     : null;
-  if (balancePaise === null || balancePaise <= BigInt("0")) {
+  if (!balance || balancePaise === null || balancePaise <= BigInt("0")) {
     return { error: "This loan has no outstanding balance." };
   }
-  if (statusValue === "paid" && principalPaise > balancePaise) {
-    return { error: "Principal paid cannot exceed the current outstanding balance." };
+
+  const split = calculateLoanPaymentSplit(
+    amount,
+    String(balance.outstanding_balance),
+    String(loan.principal_amount),
+    loan.annual_interest_rate === null
+      ? null
+      : String(loan.annual_interest_rate),
+    loan.interest_method
+  );
+  if (!split) {
+    return {
+      error:
+        "That amount must cover this period's interest and cannot repay more than the outstanding principal.",
+    };
   }
 
   const paymentValues = {
     user_id: user.id,
     loan_id: loanId,
     amount,
-    principal_paid: principalPaid,
-    interest_paid: interestPaid,
+    principal_paid: split.principalPaid,
+    interest_paid: split.interestPaid,
     payment_date: dateValue,
     payment_mode: modeValue,
-    transaction_reference: reference || null,
-    payment_status: statusValue,
+    transaction_reference: remarks || null,
+    payment_status: "paid",
   };
   const { error } = duplicateError?.code === "42703"
     ? await supabase.from("loan_payments").insert(paymentValues)
@@ -501,28 +494,6 @@ export async function createLoanPaymentAction(
   if (error) {
     console.error("Loan payment creation failed", error);
     return { error: error.message || "We couldn't save this payment. Please try again." };
-  }
-
-  if (statusValue === "paid") {
-    const { data: currentLoan } = await supabase
-      .from("loans")
-      .select("remaining_tenure_months")
-      .eq("id", loanId)
-      .eq("user_id", user.id)
-      .is("deleted_at", null)
-      .maybeSingle();
-
-    const remaining = Number(currentLoan?.remaining_tenure_months ?? 0);
-    const nextRemaining = Math.max(remaining - 1, 0);
-    await supabase
-      .from("loans")
-      .update({
-        remaining_tenure_months: nextRemaining,
-        status: nextRemaining === 0 ? "closed" : "active",
-      })
-      .eq("id", loanId)
-      .eq("user_id", user.id)
-      .is("deleted_at", null);
   }
 
   redirect(`/loans/${loanId}`);

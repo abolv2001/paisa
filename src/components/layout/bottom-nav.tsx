@@ -8,16 +8,16 @@ export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Main navigation" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-border bg-surface/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
+    <nav aria-label="Main navigation" className="fixed inset-x-0 bottom-0 z-20 flex overflow-x-auto border-t border-border bg-surface/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
       {navItems.map(({ label, href, icon: Icon, ready }) => {
         const active = pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
-        const cls = "flex min-w-0 flex-col items-center gap-1 py-2.5 text-[10px] font-medium sm:text-[11px]";
+        const cls = "flex w-[4.5rem] shrink-0 flex-col items-center gap-1 py-2.5 text-[10px] font-medium leading-tight";
 
         if (!ready) {
           return (
             <div key={href} aria-disabled="true" className={`${cls} text-muted opacity-50`}>
               <Icon aria-hidden="true" size={20} />
-              <span className="truncate">{label}</span>
+              <span className="text-center">{label}</span>
             </div>
           );
         }
@@ -29,7 +29,7 @@ export function BottomNav() {
             className={`${cls} ${active ? "text-primary" : "text-muted"}`}
           >
             <Icon aria-hidden="true" size={20} />
-            <span className="truncate">{label}</span>
+            <span className="text-center">{label}</span>
           </Link>
         );
       })}

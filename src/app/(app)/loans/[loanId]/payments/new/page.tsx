@@ -55,6 +55,7 @@ async function LoanPaymentContent({ params }: LoanPaymentPageProps) {
           loanId={loanId}
           today={new Date().toISOString().slice(0, 10)}
           clientMutationId={randomUUID()}
+          emiAmount={loan.emi_amount}
         />
       </section>
     </div>

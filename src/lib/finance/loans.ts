@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { moneyToPaise } from "@/lib/finance/money";
 
 export type LoanSummary = {
   id: string;
@@ -15,6 +16,11 @@ export type LoanSummary = {
   start_date: string;
   status: string;
   outstanding_balance: string | number;
+};
+
+export type LoanLedgerEntry = LoanSummary & {
+  repaid_amount: string;
+  last_payment_mode: string | null;
 };
 
 export type LoanPayment = {
@@ -45,6 +51,12 @@ type LoanBalanceRow = {
 function isPaidOff(balance: string | number) {
   const value = String(balance);
   return value.startsWith("-") || /^0(?:\.0+)?$/.test(value);
+}
+
+function formatPaise(value: bigint) {
+  return `${value / BigInt("100")}.${(value % BigInt("100"))
+    .toString()
+    .padStart(2, "0")}`;
 }
 
 export function getLoanDisplayStatus(loan: Pick<LoanSummary, "status" | "outstanding_balance">) {
@@ -82,12 +94,45 @@ export async function getLoans() {
     throw balanceError;
   }
 
+  const { data: payments, error: paymentsError } = await supabase
+    .from("loan_payments")
+    .select("loan_id, amount, payment_date, payment_mode")
+    .in(
+      "loan_id",
+      loans.map((loan) => loan.id)
+    )
+    .eq("payment_status", "paid")
+    .is("deleted_at", null)
+    .order("payment_date", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (paymentsError) {
+    throw paymentsError;
+  }
+
   const balanceByLoan = new Map(
     (balances as LoanBalanceRow[] | null)?.map((item) => [
       item.id,
       item.outstanding_balance,
     ])
   );
+  const repaidByLoan = new Map<string, bigint>();
+  const latestPaymentByLoan = new Map<string, string | null>();
+
+  for (const payment of payments ?? []) {
+    const amountPaise = moneyToPaise(String(payment.amount));
+    if (amountPaise === null) {
+      throw new Error(`Loan payment ${payment.loan_id} has an invalid amount.`);
+    }
+
+    repaidByLoan.set(
+      payment.loan_id,
+      (repaidByLoan.get(payment.loan_id) ?? BigInt("0")) + amountPaise
+    );
+    if (!latestPaymentByLoan.has(payment.loan_id)) {
+      latestPaymentByLoan.set(payment.loan_id, payment.payment_mode);
+    }
+  }
 
   return loans.map((loan) => {
     const outstandingBalance = balanceByLoan.get(loan.id);
@@ -95,8 +140,15 @@ export async function getLoans() {
       throw new Error(`Loan ${loan.id} has no readable balance.`);
     }
 
-    return { ...loan, outstanding_balance: outstandingBalance };
-  }) satisfies LoanSummary[];
+    const latestPayment = latestPaymentByLoan.get(loan.id);
+
+    return {
+      ...loan,
+      outstanding_balance: outstandingBalance,
+      repaid_amount: formatPaise(repaidByLoan.get(loan.id) ?? BigInt("0")),
+      last_payment_mode: latestPayment ?? null,
+    };
+  }) satisfies LoanLedgerEntry[];
 }
 
 export async function getLoanDetail(loanId: string): Promise<LoanDetail | null> {

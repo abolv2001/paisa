@@ -8,7 +8,10 @@ import {
   getLoanDisplayStatus,
   LOAN_TYPE_LABELS,
 } from "@/lib/finance/loans";
-import { PAYMENT_MODES } from "@/lib/finance/categories";
+import {
+  PAYMENT_MODES,
+  TRANSACTION_PAYMENT_MODES,
+} from "@/lib/finance/categories";
 
 type LoanDetailPageProps = {
   params: Promise<{ loanId: string }>;
@@ -105,18 +108,24 @@ async function LoanDetailContent({ params }: LoanDetailPageProps) {
                 <div>
                   <p className="font-medium">{formatRupees(payment.amount)}</p>
                   <p className="mt-1 text-xs text-muted">
-                    {formatTransactionDate(payment.payment_date)} · Principal {formatRupees(payment.principal_paid)} · Interest {formatRupees(payment.interest_paid)}
+                    {formatTransactionDate(payment.payment_date)}
+                    {payment.payment_mode && (
+                      <>
+                        {" · "}
+                        {TRANSACTION_PAYMENT_MODES[
+                          payment.payment_mode as keyof typeof TRANSACTION_PAYMENT_MODES
+                        ] ??
+                          PAYMENT_MODES[
+                            payment.payment_mode as keyof typeof PAYMENT_MODES
+                          ] ??
+                          payment.payment_mode}
+                      </>
+                    )}
                   </p>
-                  {(payment.payment_mode || payment.transaction_reference) && (
-                    <p className="mt-1 text-xs text-muted">
-                      {payment.payment_mode ? PAYMENT_MODES[payment.payment_mode as keyof typeof PAYMENT_MODES] ?? payment.payment_mode : ""}
-                      {payment.payment_mode && payment.transaction_reference ? " · " : ""}
-                      {payment.transaction_reference ?? ""}
-                    </p>
-                  )}
+                  {payment.transaction_reference && <p className="mt-1 text-xs text-muted">Remarks: {payment.transaction_reference}</p>}
                 </div>
-                <span className={`self-start rounded-full px-3 py-1 text-xs font-medium sm:self-center ${payment.payment_status === "paid" ? "bg-primary-soft text-primary" : "bg-background text-muted"}`}>
-                  {payment.payment_status}
+                <span className="self-start rounded-full bg-primary-soft px-3 py-1 text-xs font-medium text-primary sm:self-center">
+                  Paid
                 </span>
               </li>
             ))}
