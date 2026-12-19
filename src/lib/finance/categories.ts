@@ -26,4 +26,11 @@ export const PAYMENT_MODES = {
   other: "Other",
 } as const;
 
+export const TRANSACTION_PAYMENT_MODES = {
+  sib: "SIB",
+  kotak: "KOTAK",
+  canara: "CANARA",
+  cash: "CASH",
+} as const;
+
 export type PaymentMode = keyof typeof PAYMENT_MODES;

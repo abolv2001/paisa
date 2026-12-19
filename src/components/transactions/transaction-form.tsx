@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import {
   DEFAULT_TRANSACTION_CATEGORIES,
-  PAYMENT_MODES,
+  TRANSACTION_PAYMENT_MODES,
   type FinanceTransactionType,
 } from "@/lib/finance/categories";
 import {
@@ -122,16 +122,19 @@ export function TransactionForm({
 
         <div className="space-y-2">
           <label htmlFor="payment-mode" className="text-sm font-medium">
-            Payment mode
+            Account / payment mode
           </label>
           <select
             id="payment-mode"
             name="paymentMode"
             required
-            defaultValue="upi"
+            defaultValue=""
             className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition focus-visible:border-primary"
           >
-            {Object.entries(PAYMENT_MODES).map(([value, label]) => (
+            <option value="" disabled>
+              Choose an account
+            </option>
+            {Object.entries(TRANSACTION_PAYMENT_MODES).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
