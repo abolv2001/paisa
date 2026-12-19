@@ -1,0 +1,56 @@
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import type { FinanceTransaction } from "@/lib/finance/transactions";
+import { formatRupees, formatTransactionDate } from "@/lib/finance/transactions";
+
+export function TransactionList({
+  transactions,
+}: {
+  transactions: FinanceTransaction[];
+}) {
+  if (transactions.length === 0) {
+    return (
+      <div className="rounded-2xl border border-dashed border-border px-5 py-10 text-center">
+        <p className="font-medium">No transactions yet</p>
+        <p className="mt-2 text-sm text-muted">
+          Add an income or expense to start your history.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <ul className="divide-y divide-border">
+      {transactions.map((transaction) => {
+        const isIncome = transaction.transaction_type === "income";
+        const Icon = isIncome ? ArrowDownLeft : ArrowUpRight;
+
+        return (
+          <li
+            key={transaction.id}
+            className="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                <Icon aria-hidden="true" size={19} />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{transaction.description}</p>
+                <p className="mt-1 truncate text-xs text-muted">
+                  {transaction.category_name} · {formatTransactionDate(transaction.transaction_date)}
+                </p>
+              </div>
+            </div>
+            <p
+              className={`shrink-0 text-sm font-semibold ${
+                isIncome ? "text-primary" : "text-foreground"
+              }`}
+            >
+              {isIncome ? "+" : "−"}
+              {formatRupees(transaction.amount)}
+            </p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

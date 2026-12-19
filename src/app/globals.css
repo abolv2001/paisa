@@ -1,26 +1,54 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --background: #faf8f1;
+  --surface: #ffffff;
+  --foreground: #1f2417;
+  --muted: #6b7060;
+  --border: #e7e4d6;
+  --primary: #667236;
+  --primary-foreground: #faf8f1;
+  --primary-soft: #eef0df;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #14160f;
+  --surface: #1c1f15;
+  --foreground: #ecebdd;
+  --muted: #9a9f88;
+  --border: #2c3022;
+  --primary: #a3b35a;
+  --primary-foreground: #14160f;
+  --primary-soft: #2a2f1a;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, "Nirmala UI", "Noto Sans Malayalam", sans-serif;
 }
 
 body {
+  min-height: 100vh;
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
 }

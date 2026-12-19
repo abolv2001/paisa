@@ -1,0 +1,24 @@
+export function normalizeMoney(value: string, allowZero = false) {
+  if (!/^\d{1,12}(?:\.\d{1,2})?$/.test(value)) {
+    return null;
+  }
+
+  const [whole, fraction = ""] = value.split(".");
+  const normalizedWhole = whole.replace(/^0+(?=\d)/, "");
+  const normalizedFraction = fraction.padEnd(2, "0");
+  if (!allowZero && /^0+$/.test(normalizedWhole + normalizedFraction)) {
+    return null;
+  }
+
+  return `${normalizedWhole}.${normalizedFraction}`;
+}
+
+export function moneyToPaise(value: string) {
+  const normalized = normalizeMoney(value, true);
+  if (!normalized) {
+    return null;
+  }
+
+  const [whole, fraction] = normalized.split(".");
+  return BigInt(whole) * BigInt("100") + BigInt(fraction);
+}
