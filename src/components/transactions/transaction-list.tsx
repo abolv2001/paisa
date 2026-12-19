@@ -1,4 +1,5 @@
-import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import Link from "next/link";
+import { ArrowDownLeft, ArrowUpRight, Pencil } from "lucide-react";
 import type { FinanceTransaction } from "@/lib/finance/transactions";
 import { formatRupees, formatTransactionDate } from "@/lib/finance/transactions";
 
@@ -40,14 +41,24 @@ export function TransactionList({
                 </p>
               </div>
             </div>
-            <p
-              className={`shrink-0 text-sm font-semibold ${
-                isIncome ? "text-primary" : "text-foreground"
-              }`}
-            >
-              {isIncome ? "+" : "−"}
-              {formatRupees(transaction.amount)}
-            </p>
+            <div className="flex shrink-0 items-center gap-3">
+              <p
+                className={`text-sm font-semibold ${
+                  isIncome ? "text-primary" : "text-foreground"
+                }`}
+              >
+                {isIncome ? "+" : "−"}
+                {formatRupees(transaction.amount)}
+              </p>
+              <Link
+                href={`/transactions/${transaction.id}/edit`}
+                aria-label={`Edit ${transaction.description}`}
+                title="Edit transaction"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted transition hover:bg-primary-soft hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <Pencil aria-hidden="true" size={16} />
+              </Link>
+            </div>
           </li>
         );
       })}

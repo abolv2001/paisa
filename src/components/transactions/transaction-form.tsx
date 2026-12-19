@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useActionState } from "react";
 import {
   DEFAULT_TRANSACTION_CATEGORIES,
+  PAYMENT_MODES,
   TRANSACTION_PAYMENT_MODES,
   type FinanceTransactionType,
 } from "@/lib/finance/categories";
 import {
   createFinanceTransactionAction,
+  updateFinanceTransactionAction,
   type TransactionFormState,
 } from "@/app/actions/transactions";
 
@@ -16,7 +18,16 @@ type TransactionFormProps = {
   transactionType: FinanceTransactionType;
   categories: string[];
   today: string;
-  clientMutationId: string;
+  clientMutationId?: string;
+  transactionId?: string;
+  initialValues?: {
+    description: string;
+    categoryName: string;
+    amount: string | number;
+    transactionDate: string;
+    paymentMode: string | null;
+    notes: string | null;
+  };
 };
 
 const initialState: TransactionFormState = {};
@@ -26,9 +37,14 @@ export function TransactionForm({
   categories,
   today,
   clientMutationId,
+  transactionId,
+  initialValues,
 }: TransactionFormProps) {
+  const action = transactionId
+    ? updateFinanceTransactionAction
+    : createFinanceTransactionAction;
   const [state, formAction, isPending] = useActionState(
-    createFinanceTransactionAction,
+    action,
     initialState
   );
   const categoryOptions = [
@@ -37,15 +53,23 @@ export function TransactionForm({
       ...categories,
     ]),
   ];
+  const existingPaymentMode = initialValues?.paymentMode ?? "";
+  const hasLegacyPaymentMode =
+    existingPaymentMode !== "" &&
+    !Object.hasOwn(TRANSACTION_PAYMENT_MODES, existingPaymentMode);
 
   return (
     <form action={formAction} className="mt-7 space-y-5">
       <input type="hidden" name="transactionType" value={transactionType} />
-      <input
-        type="hidden"
-        name="clientMutationId"
-        value={clientMutationId}
-      />
+      {transactionId ? (
+        <input type="hidden" name="transactionId" value={transactionId} />
+      ) : (
+        <input
+          type="hidden"
+          name="clientMutationId"
+          value={clientMutationId}
+        />
+      )}
 
       <div className="space-y-2">
         <label htmlFor="description" className="text-sm font-medium">
@@ -58,6 +82,7 @@ export function TransactionForm({
           required
           maxLength={200}
           autoComplete="off"
+          defaultValue={initialValues?.description}
           className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition placeholder:text-muted focus-visible:border-primary"
           placeholder={transactionType === "income" ? "e.g. Client payment" : "e.g. Grocery shopping"}
         />
@@ -76,6 +101,7 @@ export function TransactionForm({
             maxLength={80}
             list="transaction-category-options"
             autoComplete="off"
+            defaultValue={initialValues?.categoryName}
             className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition placeholder:text-muted focus-visible:border-primary"
             placeholder="Choose or type a category"
           />
@@ -98,6 +124,7 @@ export function TransactionForm({
             required
             maxLength={16}
             autoComplete="off"
+            defaultValue={initialValues?.amount}
             className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition placeholder:text-muted focus-visible:border-primary"
             placeholder="2500.00"
           />
@@ -115,7 +142,7 @@ export function TransactionForm({
             name="transactionDate"
             type="date"
             required
-            defaultValue={today}
+            defaultValue={initialValues?.transactionDate ?? today}
             className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition focus-visible:border-primary"
           />
         </div>
@@ -128,12 +155,18 @@ export function TransactionForm({
             id="payment-mode"
             name="paymentMode"
             required
-            defaultValue=""
+            defaultValue={existingPaymentMode}
             className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition focus-visible:border-primary"
           >
             <option value="" disabled>
               Choose an account
             </option>
+            {hasLegacyPaymentMode && (
+              <option value={existingPaymentMode}>
+                {PAYMENT_MODES[existingPaymentMode as keyof typeof PAYMENT_MODES] ?? existingPaymentMode}
+                {" (existing)"}
+              </option>
+            )}
             {Object.entries(TRANSACTION_PAYMENT_MODES).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -152,6 +185,7 @@ export function TransactionForm({
           name="notes"
           rows={3}
           maxLength={2000}
+          defaultValue={initialValues?.notes ?? ""}
           className="w-full resize-y rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition placeholder:text-muted focus-visible:border-primary"
           placeholder="Add any details you want to remember"
         />
@@ -178,7 +212,11 @@ export function TransactionForm({
           disabled={isPending}
           className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-wait disabled:opacity-60"
         >
-          {isPending ? "Saving…" : `Save ${transactionType}`}
+          {isPending
+            ? "Saving…"
+            : transactionId
+              ? "Save changes"
+              : `Save ${transactionType}`}
         </button>
       </div>
     </form>

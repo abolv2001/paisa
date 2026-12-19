@@ -10,6 +10,7 @@ export type LoanSummary = {
   annual_interest_rate: string | number | null;
   interest_method: string | null;
   total_tenure_months: number;
+  remaining_tenure_months: number;
   emi_due_day: number | null;
   start_date: string;
   status: string;
@@ -57,7 +58,7 @@ export async function getLoans() {
   const { data: loans, error } = await supabase
     .from("loans")
     .select(
-      "id, loan_type, lender_name, principal_amount, emi_amount, annual_interest_rate, interest_method, total_tenure_months, emi_due_day, start_date, status"
+      "id, loan_type, lender_name, principal_amount, emi_amount, annual_interest_rate, interest_method, total_tenure_months, remaining_tenure_months, emi_due_day, start_date, status"
     )
     .is("deleted_at", null)
     .order("created_at", { ascending: false });
@@ -103,7 +104,7 @@ export async function getLoanDetail(loanId: string): Promise<LoanDetail | null> 
   const { data: loan, error } = await supabase
     .from("loans")
     .select(
-      "id, loan_type, lender_name, account_number, principal_amount, annual_interest_rate, interest_method, emi_amount, emi_due_day, total_tenure_months, start_date, end_date, processing_fees, other_charges, status, notes"
+      "id, loan_type, lender_name, account_number, principal_amount, annual_interest_rate, interest_method, emi_amount, emi_due_day, total_tenure_months, remaining_tenure_months, start_date, end_date, processing_fees, other_charges, status, notes"
     )
     .eq("id", loanId)
     .is("deleted_at", null)

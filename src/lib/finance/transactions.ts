@@ -11,6 +11,62 @@ export type FinanceTransaction = {
   category_name: string;
 };
 
+export type EditableFinanceTransaction = FinanceTransaction & {
+  payment_mode: string | null;
+  notes: string | null;
+};
+
+export async function getFinanceTransaction(transactionId: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError) {
+    throw authError;
+  }
+  if (!user) {
+    return null;
+  }
+
+  const { data: transaction, error } = await supabase
+    .from("finance_transactions")
+    .select(
+      "id, transaction_type, description, amount, transaction_date, category_id, payment_mode, notes"
+    )
+    .eq("id", transactionId)
+    .eq("user_id", user.id)
+    .is("deleted_at", null)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+  if (!transaction) {
+    return null;
+  }
+
+  const { data: category, error: categoryError } = await supabase
+    .from("finance_categories")
+    .select("name")
+    .eq("id", transaction.category_id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (categoryError) {
+    throw categoryError;
+  }
+  if (!category) {
+    return null;
+  }
+
+  return {
+    ...transaction,
+    category_name: category.name,
+  } satisfies EditableFinanceTransaction;
+}
+
 export async function getFinanceTransactions(limit: number) {
   const supabase = await createClient();
   const { data: rows, error } = await supabase

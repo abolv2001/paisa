@@ -3,7 +3,9 @@
 import { redirect } from "next/navigation";
 import {
   DEFAULT_TRANSACTION_CATEGORIES,
+  PAYMENT_MODES,
   TRANSACTION_PAYMENT_MODES,
+  type FinanceTransactionType,
 } from "@/lib/finance/categories";
 import { normalizeMoney } from "@/lib/finance/money";
 import { createClient } from "@/lib/supabase/server";
@@ -184,6 +186,177 @@ export async function createFinanceTransactionAction(
   if (transactionError) {
     console.error("Finance transaction creation failed", transactionError);
     return { error: "We couldn't save this transaction. Please try again." };
+  }
+
+  redirect("/transactions");
+}
+
+export async function updateFinanceTransactionAction(
+  _previousState: TransactionFormState,
+  formData: FormData
+): Promise<TransactionFormState> {
+  const transactionId = formData.get("transactionId");
+  const descriptionValue = formData.get("description");
+  const categoryValue = formData.get("categoryName");
+  const amountValue = formData.get("amount");
+  const transactionDate = formData.get("transactionDate");
+  const paymentModeValue = formData.get("paymentMode");
+  const notesValue = formData.get("notes");
+
+  if (
+    typeof transactionId !== "string" ||
+    typeof descriptionValue !== "string" ||
+    typeof categoryValue !== "string" ||
+    typeof amountValue !== "string" ||
+    typeof transactionDate !== "string" ||
+    typeof paymentModeValue !== "string" ||
+    typeof notesValue !== "string"
+  ) {
+    return { error: "Complete each required field with a valid value." };
+  }
+
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(transactionId)) {
+    return { error: "This transaction could not be found." };
+  }
+
+  const description = descriptionValue.trim();
+  const categoryName = categoryValue.trim();
+  const normalizedAmount = normalizeMoney(amountValue.trim());
+  const notes = notesValue.trim();
+
+  if (description.length < 1 || description.length > 200) {
+    return { error: "Description must be between 1 and 200 characters." };
+  }
+  if (categoryName.length < 1 || categoryName.length > 80) {
+    return { error: "Category must be between 1 and 80 characters." };
+  }
+  if (!normalizedAmount) {
+    return { error: "Enter an amount greater than zero with up to two decimals." };
+  }
+  if (!isValidDate(transactionDate)) {
+    return { error: "Choose a valid transaction date." };
+  }
+  if (
+    !isPaymentMode(paymentModeValue) &&
+    !Object.hasOwn(PAYMENT_MODES, paymentModeValue)
+  ) {
+    return { error: "Choose a valid payment mode." };
+  }
+  if (notes.length > 2000) {
+    return { error: "Notes must be 2,000 characters or fewer." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError) {
+    throw authError;
+  }
+  if (!user) {
+    redirect("/login");
+  }
+
+  const { data: existingTransaction, error: transactionLookupError } = await supabase
+    .from("finance_transactions")
+    .select("id, transaction_type")
+    .eq("id", transactionId)
+    .eq("user_id", user.id)
+    .is("deleted_at", null)
+    .maybeSingle();
+
+  if (transactionLookupError) {
+    console.error("Transaction lookup failed", transactionLookupError);
+    return { error: "We couldn't load this transaction. Please try again." };
+  }
+  if (!existingTransaction) {
+    return { error: "This transaction no longer exists." };
+  }
+
+  const transactionTypeValue: unknown = existingTransaction.transaction_type;
+  if (
+    transactionTypeValue !== "income" &&
+    transactionTypeValue !== "expense"
+  ) {
+    return { error: "This transaction has an invalid type." };
+  }
+  const transactionType: FinanceTransactionType = transactionTypeValue;
+
+  const { data: categories, error: categoriesError } = await supabase
+    .from("finance_categories")
+    .select("id, name")
+    .eq("user_id", user.id)
+    .eq("category_type", transactionType)
+    .is("deleted_at", null);
+
+  if (categoriesError) {
+    console.error("Transaction category lookup failed", categoriesError);
+    return { error: "We couldn't load your categories. Please try again." };
+  }
+
+  const normalizedCategoryName = categoryName.toLocaleLowerCase("en");
+  let categoryId = categories.find(
+    (category) => category.name.toLocaleLowerCase("en") === normalizedCategoryName
+  )?.id;
+
+  if (!categoryId) {
+    const builtInCategory = DEFAULT_TRANSACTION_CATEGORIES[transactionType].find(
+      (name) => name.toLocaleLowerCase("en") === normalizedCategoryName
+    );
+    const { data: createdCategory, error: categoryInsertError } = await supabase
+      .from("finance_categories")
+      .insert({
+        user_id: user.id,
+        category_type: transactionType,
+        name: builtInCategory ?? categoryName,
+      })
+      .select("id")
+      .maybeSingle();
+
+    if (categoryInsertError) {
+      console.error("Transaction category creation failed", categoryInsertError);
+      return { error: "We couldn't save that category. Please try again." };
+    }
+    categoryId = createdCategory?.id;
+  }
+
+  if (!categoryId) {
+    return { error: "We couldn't find or create that category. Please try again." };
+  }
+
+  const { data: updatedTransaction, error: updateError } = await supabase
+    .from("finance_transactions")
+    .update({
+      category_id: categoryId,
+      description,
+      amount: normalizedAmount,
+      transaction_date: transactionDate,
+      payment_mode: paymentModeValue,
+      notes: notes || null,
+    })
+    .eq("id", transactionId)
+    .eq("user_id", user.id)
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
+
+  if (updateError) {
+    console.error("Finance transaction update failed", {
+      code: updateError.code,
+      message: updateError.message,
+      details: updateError.details,
+      hint: updateError.hint,
+    });
+    return {
+      error:
+        updateError.message ||
+        "We couldn't update this transaction. Please try again.",
+    };
+  }
+  if (!updatedTransaction) {
+    return { error: "This transaction no longer exists." };
   }
 
   redirect("/transactions");

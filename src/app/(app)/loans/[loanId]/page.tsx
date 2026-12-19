@@ -55,18 +55,24 @@ async function LoanDetailContent({ params }: LoanDetailPageProps) {
               Started {formatTransactionDate(loan.start_date)} · {loan.total_tenure_months} months
             </p>
           </div>
-          {status === "Active" && (
-            <Link href={`/loans/${loan.id}/payments/new`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
-              <Plus aria-hidden="true" size={17} />
-              Record EMI payment
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/loans/${loan.id}/edit`} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold transition hover:bg-primary-soft">
+              Edit loan
             </Link>
-          )}
+            {status === "Active" && (
+              <Link href={`/loans/${loan.id}/payments/new`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
+                <Plus aria-hidden="true" size={17} />
+                Record EMI payment
+              </Link>
+            )}
+          </div>
         </div>
 
         <dl className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <SummaryItem label="Outstanding balance" value={formatRupees(loan.outstanding_balance)} prominent />
           <SummaryItem label="Monthly EMI" value={formatRupees(loan.emi_amount)} />
           <SummaryItem label="Original principal" value={formatRupees(loan.principal_amount)} />
+          <SummaryItem label="Remaining months" value={String(loan.remaining_tenure_months)} />
           <SummaryItem label="Annual interest" value={`${loan.annual_interest_rate ?? "0"}% (${loan.interest_method === "flat" ? "flat" : "reducing balance"})`} />
           <SummaryItem label="EMI due day" value={loan.emi_due_day ? `Day ${loan.emi_due_day}` : "Not set"} />
           <SummaryItem label="End date" value={loan.end_date ? formatTransactionDate(loan.end_date) : "Not set"} />

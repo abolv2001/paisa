@@ -134,7 +134,9 @@ function parseLoanFields(formData: FormData) {
   }
   if (
     remainingTenureValue &&
-    (!isPositiveInteger(remainingTenureValue, 1200) ||
+    (!/^\d+$/.test(remainingTenureValue) ||
+      Number(remainingTenureValue) < 0 ||
+      Number(remainingTenureValue) > 1200 ||
       Number(remainingTenureValue) > Number(tenureValue))
   ) {
     return { error: "Remaining months must be no greater than the original term." } as const;
@@ -225,18 +227,44 @@ export async function createLoanAction(
     .eq("client_mutation_id", parsed.values.client_mutation_id)
     .maybeSingle();
 
-  if (duplicateError) {
+  if (duplicateError?.code === "42703") {
+    console.warn("Loan idempotency column is not installed yet.");
+  } else if (duplicateError) {
     console.error("Loan idempotency check failed", duplicateError);
-    return { error: "We couldn't check whether this loan was already saved." };
+    return { error: duplicateError.message || "We couldn't check whether this loan was already saved." };
   }
-  if (duplicate) {
+  if (!duplicateError && duplicate) {
     redirect("/loans");
   }
 
-  const { error } = await supabase.from("loans").insert({
-    user_id: user.id,
-    ...parsed.values,
-  });
+  const values = parsed.values;
+  const valuesWithoutMutationId = {
+    loan_type: values.loan_type,
+    lender_name: values.lender_name,
+    account_number: values.account_number,
+    start_date: values.start_date,
+    principal_amount: values.principal_amount,
+    annual_interest_rate: values.annual_interest_rate,
+    interest_method: values.interest_method,
+    emi_amount: values.emi_amount,
+    emi_due_day: values.emi_due_day,
+    total_tenure_months: values.total_tenure_months,
+    remaining_tenure_months: values.remaining_tenure_months,
+    end_date: values.end_date,
+    processing_fees: values.processing_fees,
+    other_charges: values.other_charges,
+    notes: values.notes,
+  };
+
+  const { error } = duplicateError?.code === "42703"
+    ? await supabase.from("loans").insert({
+        user_id: user.id,
+        ...valuesWithoutMutationId,
+      })
+    : await supabase.from("loans").insert({
+        user_id: user.id,
+        ...parsed.values,
+      });
 
   if (error?.code === "23505") {
     redirect("/loans");
@@ -247,6 +275,77 @@ export async function createLoanAction(
   }
 
   redirect("/loans");
+}
+
+export async function updateLoanAction(
+  loanId: string,
+  _previousState: LoanFormState,
+  formData: FormData
+): Promise<LoanFormState> {
+  if (!UUID_V4.test(loanId)) {
+    return { error: "This loan could not be found." };
+  }
+
+  const parsed = parseLoanFields(formData);
+  if ("error" in parsed) {
+    return { error: parsed.error };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError) {
+    throw authError;
+  }
+  if (!user) {
+    redirect("/login");
+  }
+
+  const loanValues = {
+    loan_type: parsed.values.loan_type,
+    lender_name: parsed.values.lender_name,
+    account_number: parsed.values.account_number,
+    start_date: parsed.values.start_date,
+    principal_amount: parsed.values.principal_amount,
+    annual_interest_rate: parsed.values.annual_interest_rate,
+    interest_method: parsed.values.interest_method,
+    emi_amount: parsed.values.emi_amount,
+    emi_due_day: parsed.values.emi_due_day,
+    total_tenure_months: parsed.values.total_tenure_months,
+    remaining_tenure_months: parsed.values.remaining_tenure_months,
+    end_date: parsed.values.end_date,
+    processing_fees: parsed.values.processing_fees,
+    other_charges: parsed.values.other_charges,
+    notes: parsed.values.notes,
+  };
+  const status = String(loanValues.remaining_tenure_months) === "0" ? "closed" : "active";
+
+  const { data: updatedLoan, error } = await supabase
+    .from("loans")
+    .update({ ...loanValues, status })
+    .eq("id", loanId)
+    .eq("user_id", user.id)
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    console.error("Loan update failed", {
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+    });
+    return { error: error.message || "We couldn't update this loan. Please try again." };
+  }
+  if (!updatedLoan) {
+    return { error: "This loan no longer exists." };
+  }
+
+  redirect(`/loans/${loanId}`);
 }
 
 export async function createLoanPaymentAction(
@@ -333,11 +432,13 @@ export async function createLoanPaymentAction(
     .eq("client_mutation_id", mutationValue)
     .maybeSingle();
 
-  if (duplicateError) {
+  if (duplicateError?.code === "42703") {
+    console.warn("Loan payment idempotency column is not installed yet.");
+  } else if (duplicateError) {
     console.error("Loan payment idempotency check failed", duplicateError);
-    return { error: "We couldn't check whether this payment was already saved." };
+    return { error: duplicateError.message || "We couldn't check whether this payment was already saved." };
   }
-  if (duplicate) {
+  if (!duplicateError && duplicate) {
     redirect(`/loans/${loanId}`);
   }
 
@@ -376,7 +477,7 @@ export async function createLoanPaymentAction(
     return { error: "Principal paid cannot exceed the current outstanding balance." };
   }
 
-  const { error } = await supabase.from("loan_payments").insert({
+  const paymentValues = {
     user_id: user.id,
     loan_id: loanId,
     amount,
@@ -386,15 +487,42 @@ export async function createLoanPaymentAction(
     payment_mode: modeValue,
     transaction_reference: reference || null,
     payment_status: statusValue,
-    client_mutation_id: mutationValue,
-  });
+  };
+  const { error } = duplicateError?.code === "42703"
+    ? await supabase.from("loan_payments").insert(paymentValues)
+    : await supabase.from("loan_payments").insert({
+        ...paymentValues,
+        client_mutation_id: mutationValue,
+      });
 
   if (error?.code === "23505") {
     redirect(`/loans/${loanId}`);
   }
   if (error) {
     console.error("Loan payment creation failed", error);
-    return { error: "We couldn't save this payment. Please try again." };
+    return { error: error.message || "We couldn't save this payment. Please try again." };
+  }
+
+  if (statusValue === "paid") {
+    const { data: currentLoan } = await supabase
+      .from("loans")
+      .select("remaining_tenure_months")
+      .eq("id", loanId)
+      .eq("user_id", user.id)
+      .is("deleted_at", null)
+      .maybeSingle();
+
+    const remaining = Number(currentLoan?.remaining_tenure_months ?? 0);
+    const nextRemaining = Math.max(remaining - 1, 0);
+    await supabase
+      .from("loans")
+      .update({
+        remaining_tenure_months: nextRemaining,
+        status: nextRemaining === 0 ? "closed" : "active",
+      })
+      .eq("id", loanId)
+      .eq("user_id", user.id)
+      .is("deleted_at", null);
   }
 
   redirect(`/loans/${loanId}`);

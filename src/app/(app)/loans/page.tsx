@@ -83,6 +83,10 @@ async function LoanList() {
                     <p className="mt-1 text-sm">{formatRupees(loan.principal_amount)}</p>
                   </div>
                   <div>
+                    <p className="text-xs text-muted">Remaining months</p>
+                    <p className="mt-1 text-sm">{loan.remaining_tenure_months}</p>
+                  </div>
+                  <div>
                     <p className="text-xs text-muted">Started</p>
                     <p className="mt-1 text-sm">{formatTransactionDate(loan.start_date)}</p>
                   </div>
