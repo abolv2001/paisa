@@ -38,6 +38,7 @@ export function InsurancePaymentForm({
     initialState
   );
   const [policyId, setPolicyId] = useState(policies[0]?.id ?? "new");
+  const [policyType, setPolicyType] = useState("health");
 
   return (
     <form action={formAction} className="mt-7 space-y-5">
@@ -66,7 +67,14 @@ export function InsurancePaymentForm({
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="space-y-2">
             <label htmlFor="policy-type" className="text-sm font-medium">Policy type</label>
-            <select id="policy-type" name="policyType" required={policyId === "new"} className={entryFieldClass}>
+            <select
+              id="policy-type"
+              name="policyType"
+              value={policyType}
+              onChange={(event) => setPolicyType(event.currentTarget.value)}
+              required={policyId === "new"}
+              className={entryFieldClass}
+            >
               <option value="health">Health</option>
               <option value="life">Life</option>
               <option value="vehicle">Vehicle</option>
@@ -105,6 +113,57 @@ export function InsurancePaymentForm({
           <div className="space-y-2">
             <label htmlFor="policy-start-date" className="text-sm font-medium">Policy start date</label>
             <input id="policy-start-date" name="startDate" type="date" defaultValue={today} required={policyId === "new"} className={entryFieldClass} />
+          </div>
+          {policyType === "life" && (
+            <>
+              <div className="space-y-2">
+                <label htmlFor="policy-maturity-date" className="text-sm font-medium">Maturity date</label>
+                <input
+                  id="policy-maturity-date"
+                  name="maturityDate"
+                  type="date"
+                  required={policyId === "new" && policyType === "life"}
+                  className={entryFieldClass}
+                />
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="policy-maturity-amount" className="text-sm font-medium">Maturity amount (₹)</label>
+                <input
+                  id="policy-maturity-amount"
+                  name="maturityAmount"
+                  type="text"
+                  inputMode="decimal"
+                  maxLength={16}
+                  required={policyId === "new" && policyType === "life"}
+                  className={entryFieldClass}
+                  placeholder="e.g. 355200"
+                />
+              </div>
+            </>
+          )}
+          {policyType !== "life" && (
+            <>
+              <input type="hidden" name="maturityDate" value="" />
+              <input type="hidden" name="maturityAmount" value="" />
+            </>
+          )}
+          <div className="space-y-2">
+            <label htmlFor="paid-before-tracking" className="text-sm font-medium">
+              Already paid before tracking (₹)
+            </label>
+            <input
+              id="paid-before-tracking"
+              name="paidBeforeTracking"
+              type="text"
+              inputMode="decimal"
+              maxLength={16}
+              defaultValue="0"
+              required={policyId === "new"}
+              className={entryFieldClass}
+            />
+            <p className="text-xs leading-5 text-muted">
+              Enter premiums paid before adding this policy. The payment below is recorded separately.
+            </p>
           </div>
           <div className="space-y-2">
             <label htmlFor="policy-renewal-date" className="text-sm font-medium">Renewal date <span className="text-muted">(optional)</span></label>

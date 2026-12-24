@@ -361,3 +361,199 @@ export async function updateFinanceTransactionAction(
 
   redirect("/transactions");
 }
+
+export async function createAccountTransferAction(
+  _previousState: TransactionFormState,
+  formData: FormData
+): Promise<TransactionFormState> {
+  const fromModeValue = formData.get("fromMode");
+  const toModeValue = formData.get("toMode");
+  const amountValue = formData.get("amount");
+  const transferDate = formData.get("transferDate");
+  const descriptionValue = formData.get("description");
+  const notesValue = formData.get("notes");
+  const clientMutationId = formData.get("clientMutationId");
+
+  if (
+    typeof fromModeValue !== "string" ||
+    typeof toModeValue !== "string" ||
+    typeof amountValue !== "string" ||
+    typeof transferDate !== "string" ||
+    typeof descriptionValue !== "string" ||
+    typeof notesValue !== "string" ||
+    typeof clientMutationId !== "string"
+  ) {
+    return { error: "Complete each required field with a valid value." };
+  }
+
+  const fromMode = fromModeValue.trim().toLowerCase();
+  const toMode = toModeValue.trim().toLowerCase();
+  const normalizedAmount = normalizeMoney(amountValue.trim());
+  const description = descriptionValue.trim() || "Internal Transfer";
+  const notes = notesValue.trim();
+
+  if (!isPaymentMode(fromMode) || !isPaymentMode(toMode)) {
+    return { error: "Choose valid source and destination accounts." };
+  }
+  if (fromMode === toMode) {
+    return { error: "Source and destination accounts must be different." };
+  }
+  if (!normalizedAmount) {
+    return { error: "Enter an amount greater than zero with up to two decimals." };
+  }
+  if (!isValidDate(transferDate)) {
+    return { error: "Choose a valid transfer date." };
+  }
+  if (description.length > 200) {
+    return { error: "Description must be 200 characters or fewer." };
+  }
+  if (notes.length > 2000) {
+    return { error: "Notes must be 2,000 characters or fewer." };
+  }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientMutationId)) {
+    return { error: "Refresh the page and submit the transfer again." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError) {
+    throw authError;
+  }
+  if (!user) {
+    redirect("/login");
+  }
+
+  const { data: duplicate, error: duplicateError } = await supabase
+    .from("account_transfers")
+    .select("id")
+    .eq("client_mutation_id", clientMutationId)
+    .maybeSingle();
+
+  if (duplicateError) {
+    console.error("Transfer idempotency check failed", duplicateError);
+    return { error: "We couldn't save this transfer. Ensure the account transfers migration is applied." };
+  }
+  if (duplicate) {
+    redirect("/transactions");
+  }
+
+  const { error: insertError } = await supabase
+    .from("account_transfers")
+    .insert({
+      user_id: user.id,
+      from_mode: fromMode,
+      to_mode: toMode,
+      amount: normalizedAmount,
+      transfer_date: transferDate,
+      description,
+      notes: notes || null,
+      client_mutation_id: clientMutationId,
+    });
+
+  if (insertError?.code === "23505") {
+    redirect("/transactions");
+  }
+  if (insertError) {
+    console.error("Account transfer creation failed", insertError);
+    return { error: "We couldn't save this transfer. Please try again." };
+  }
+
+  redirect("/transactions");
+}
+
+export async function updateAccountTransferAction(
+  _previousState: TransactionFormState,
+  formData: FormData
+): Promise<TransactionFormState> {
+  const transferId = formData.get("transferId");
+  const fromModeValue = formData.get("fromMode");
+  const toModeValue = formData.get("toMode");
+  const amountValue = formData.get("amount");
+  const transferDate = formData.get("transferDate");
+  const descriptionValue = formData.get("description");
+  const notesValue = formData.get("notes");
+
+  if (
+    typeof transferId !== "string" ||
+    typeof fromModeValue !== "string" ||
+    typeof toModeValue !== "string" ||
+    typeof amountValue !== "string" ||
+    typeof transferDate !== "string" ||
+    typeof descriptionValue !== "string" ||
+    typeof notesValue !== "string"
+  ) {
+    return { error: "Complete each required field with a valid value." };
+  }
+
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(transferId)) {
+    return { error: "This transfer could not be found." };
+  }
+
+  const fromMode = fromModeValue.trim().toLowerCase();
+  const toMode = toModeValue.trim().toLowerCase();
+  const normalizedAmount = normalizeMoney(amountValue.trim());
+  const description = descriptionValue.trim() || "Internal Transfer";
+  const notes = notesValue.trim();
+
+  if (!isPaymentMode(fromMode) || !isPaymentMode(toMode)) {
+    return { error: "Choose valid source and destination accounts." };
+  }
+  if (fromMode === toMode) {
+    return { error: "Source and destination accounts must be different." };
+  }
+  if (!normalizedAmount) {
+    return { error: "Enter an amount greater than zero with up to two decimals." };
+  }
+  if (!isValidDate(transferDate)) {
+    return { error: "Choose a valid transfer date." };
+  }
+  if (description.length > 200) {
+    return { error: "Description must be 200 characters or fewer." };
+  }
+  if (notes.length > 2000) {
+    return { error: "Notes must be 2,000 characters or fewer." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError) {
+    throw authError;
+  }
+  if (!user) {
+    redirect("/login");
+  }
+
+  const { data: updatedTransfer, error: updateError } = await supabase
+    .from("account_transfers")
+    .update({
+      from_mode: fromMode,
+      to_mode: toMode,
+      amount: normalizedAmount,
+      transfer_date: transferDate,
+      description,
+      notes: notes || null,
+    })
+    .eq("id", transferId)
+    .eq("user_id", user.id)
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
+
+  if (updateError) {
+    console.error("Account transfer update failed", updateError);
+    return { error: "We couldn't update this transfer. Please try again." };
+  }
+  if (!updatedTransfer) {
+    return { error: "This transfer no longer exists." };
+  }
+
+  redirect("/transactions");
+}

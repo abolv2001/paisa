@@ -329,6 +329,9 @@ export async function recordInsurancePaymentAction(
   const premiumValue = formData.get("premiumAmount");
   const frequencyValue = formData.get("premiumFrequency");
   const startDateValue = formData.get("startDate");
+  const maturityDateValue = formData.get("maturityDate");
+  const maturityAmountValue = formData.get("maturityAmount");
+  const paidBeforeTrackingValue = formData.get("paidBeforeTracking");
   const renewalDateValue = formData.get("renewalDate");
   const nomineeValue = formData.get("nomineeDetails");
   const policyNotesValue = formData.get("policyNotes");
@@ -348,6 +351,9 @@ export async function recordInsurancePaymentAction(
     premiumValue,
     frequencyValue,
     startDateValue,
+    maturityDateValue,
+    maturityAmountValue,
+    paidBeforeTrackingValue,
     renewalDateValue,
     nomineeValue,
     policyNotesValue,
@@ -368,6 +374,9 @@ export async function recordInsurancePaymentAction(
     typeof premiumValue !== "string" ||
     typeof frequencyValue !== "string" ||
     typeof startDateValue !== "string" ||
+    typeof maturityDateValue !== "string" ||
+    typeof maturityAmountValue !== "string" ||
+    typeof paidBeforeTrackingValue !== "string" ||
     typeof renewalDateValue !== "string" ||
     typeof nomineeValue !== "string" ||
     typeof policyNotesValue !== "string" ||
@@ -392,6 +401,13 @@ export async function recordInsurancePaymentAction(
   const premiumAmount = normalizeMoney(premiumValue.trim());
   const frequency = frequencyValue.trim();
   const startDate = startDateValue.trim();
+  const maturityDate = maturityDateValue.trim();
+  const maturityAmount = maturityAmountValue.trim()
+    ? normalizeMoney(maturityAmountValue.trim())
+    : null;
+  const paidBeforeTracking = paidBeforeTrackingValue.trim()
+    ? normalizeMoney(paidBeforeTrackingValue.trim(), true)
+    : "0.00";
   const renewalDate = renewalDateValue.trim();
   const nomineeDetails = nomineeValue.trim();
   const policyNotes = policyNotesValue.trim();
@@ -412,6 +428,9 @@ export async function recordInsurancePaymentAction(
   if (reference.length > 160) {
     return { error: "Reference must be 160 characters or fewer." };
   }
+  if (!paidBeforeTracking) {
+    return { error: "Enter a valid amount already paid before tracking." };
+  }
 
   if (policyId === "new") {
     if (
@@ -425,6 +444,10 @@ export async function recordInsurancePaymentAction(
       !premiumAmount ||
       !["monthly", "quarterly", "half_yearly", "yearly"].includes(frequency) ||
       !isValidDate(startDate) ||
+      (maturityDate &&
+        (!isValidDate(maturityDate) || maturityDate <= startDate)) ||
+      (maturityAmountValue.trim() && !maturityAmount) ||
+      (policyType === "life" && (!maturityDate || !maturityAmount)) ||
       (renewalDate &&
         (!isValidDate(renewalDate) || renewalDate < startDate)) ||
       nomineeDetails.length > 500 ||
@@ -467,6 +490,9 @@ export async function recordInsurancePaymentAction(
         premium_amount: premiumAmount,
         premium_frequency: frequency,
         start_date: startDate,
+        maturity_date: policyType === "life" ? maturityDate : null,
+        maturity_amount: policyType === "life" ? maturityAmount : null,
+        paid_before_tracking: paidBeforeTracking,
         renewal_date: renewalDate || null,
         nominee_details: nomineeDetails || null,
         notes: policyNotes || null,

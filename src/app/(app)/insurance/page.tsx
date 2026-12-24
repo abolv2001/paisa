@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { io } from "next/cache";
-import { Plus, ShieldCheck } from "lucide-react";
+import { Pencil, Plus, ShieldCheck } from "lucide-react";
 import { formatRupees, formatTransactionDate } from "@/lib/finance/transactions";
 import { sumMoneyAmounts } from "@/lib/finance/money";
 import { getInsuranceLedger } from "@/lib/finance/managed-ledgers";
@@ -83,7 +83,7 @@ async function InsuranceLedger() {
 
           <section aria-label="Insurance policy ledger" className="overflow-hidden rounded-3xl border border-border bg-surface">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[980px] text-left text-sm">
+              <table className="w-full min-w-[1250px] text-left text-sm">
                 <thead className="border-b border-border bg-background text-xs text-muted">
                   <tr>
                     <th scope="col" className="px-5 py-3 font-medium">Policy</th>
@@ -91,8 +91,12 @@ async function InsuranceLedger() {
                     <th scope="col" className="px-4 py-3 font-medium">Coverage</th>
                     <th scope="col" className="px-4 py-3 font-medium">Premium</th>
                     <th scope="col" className="px-4 py-3 font-medium">Paid so far</th>
+                    <th scope="col" className="px-4 py-3 font-medium">Remaining premiums</th>
+                    <th scope="col" className="px-4 py-3 font-medium">Maturity date</th>
+                    <th scope="col" className="px-4 py-3 font-medium">Maturity amount</th>
                     <th scope="col" className="px-4 py-3 font-medium">Renewal date</th>
                     <th scope="col" className="px-5 py-3 font-medium">Status</th>
+                    <th scope="col" className="px-5 py-3 font-medium">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -115,6 +119,23 @@ async function InsuranceLedger() {
                         </p>
                       </td>
                       <td className="px-4 py-4 font-medium">{formatRupees(policy.paid_amount)}</td>
+                      <td className="px-4 py-4 font-medium">
+                        {policy.policy_type !== "life" ||
+                        policy.remaining_premium_amount === null
+                          ? "—"
+                          : formatRupees(policy.remaining_premium_amount)}
+                      </td>
+                      <td className="px-4 py-4 whitespace-nowrap">
+                        {policy.policy_type === "life" && policy.maturity_date
+                          ? formatTransactionDate(policy.maturity_date)
+                          : "—"}
+                      </td>
+                      <td className="px-4 py-4 whitespace-nowrap">
+                        {policy.policy_type !== "life" ||
+                        policy.maturity_amount === null
+                          ? "—"
+                          : formatRupees(policy.maturity_amount)}
+                      </td>
                       <td className="px-4 py-4 whitespace-nowrap">
                         {policy.renewal_date
                           ? formatTransactionDate(policy.renewal_date)
@@ -124,6 +145,16 @@ async function InsuranceLedger() {
                         <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${policy.status === "active" ? "bg-primary-soft text-primary" : "bg-background text-muted"}`}>
                           {policy.status === "active" ? "Active" : "Expired"}
                         </span>
+                      </td>
+                      <td className="px-5 py-4">
+                        <Link
+                          href={`/insurance/${policy.id}/edit`}
+                          aria-label={`Edit ${policy.policy_name}`}
+                          title="Edit policy"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted transition hover:bg-primary-soft hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        >
+                          <Pencil aria-hidden="true" size={16} />
+                        </Link>
                       </td>
                     </tr>
                   ))}

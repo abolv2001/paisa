@@ -23,6 +23,12 @@ export function moneyToPaise(value: string) {
   return BigInt(whole) * BigInt("100") + BigInt(fraction);
 }
 
+export function moneyFromPaise(paise: bigint) {
+  return `${paise / BigInt("100")}.${(paise % BigInt("100"))
+    .toString()
+    .padStart(2, "0")}`;
+}
+
 export function sumMoneyAmounts(values: Array<string | number>) {
   const total = values.reduce((sum, value) => {
     const paise = moneyToPaise(String(value));
@@ -32,7 +38,5 @@ export function sumMoneyAmounts(values: Array<string | number>) {
     return sum + paise;
   }, BigInt("0"));
 
-  return `${total / BigInt("100")}.${(total % BigInt("100"))
-    .toString()
-    .padStart(2, "0")}`;
+  return moneyFromPaise(total);
 }

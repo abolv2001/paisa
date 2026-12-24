@@ -1,5 +1,9 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { TRANSACTION_PAYMENT_MODES } from "@/lib/finance/categories";
+import { moneyToPaise } from "@/lib/finance/money";
+
+const LEDGER_PAGE_SIZE = 1000;
 
 export type FinanceTransaction = {
   id: string;
@@ -23,6 +27,328 @@ export type EditableFinanceTransaction = FinanceTransaction & {
   payment_mode: string | null;
   notes: string | null;
 };
+
+export type EditableAccountTransfer = {
+  id: string;
+  from_mode: string;
+  to_mode: string;
+  amount: string | number;
+  transfer_date: string;
+  description: string;
+  notes: string | null;
+};
+
+export type TransactionLedgerEntry = {
+  id: string;
+  flow: "credit" | "debit" | "transfer";
+  date: string;
+  category: string;
+  description: string;
+  amount: string;
+  mode: string | null;
+  fromMode: string | null;
+  toMode: string | null;
+  notes: string | null;
+  editHref: string;
+};
+
+export type AccountBalanceItem = {
+  mode: string;
+  label: string;
+  balance: string;
+};
+
+export type TransactionLedgerData = {
+  totalIncome: string;
+  totalExpenses: string;
+  netBalance: string;
+  accountBalances: AccountBalanceItem[];
+  categories: string[];
+  entries: TransactionLedgerEntry[];
+};
+
+function formatSignedPaise(value: bigint) {
+  const negative = value < BigInt("0");
+  const absolute = negative ? -value : value;
+
+  return `${negative ? "-" : ""}${absolute / BigInt("100")}.${(
+    absolute % BigInt("100")
+  )
+    .toString()
+    .padStart(2, "0")}`;
+}
+
+function isMissingTransfersTableError(error: { code?: string; message?: string } | null) {
+  if (!error) {
+    return false;
+  }
+  return (
+    error.code === "PGRST205" ||
+    error.code === "42P01" ||
+    (error.message?.includes("account_transfers") ?? false)
+  );
+}
+
+export async function getAccountTransfer(transferId: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError) {
+    throw authError;
+  }
+  if (!user) {
+    return null;
+  }
+
+  const { data: transfer, error } = await supabase
+    .from("account_transfers")
+    .select("id, from_mode, to_mode, amount, transfer_date, description, notes")
+    .eq("id", transferId)
+    .eq("user_id", user.id)
+    .is("deleted_at", null)
+    .maybeSingle();
+
+  if (error) {
+    if (isMissingTransfersTableError(error)) {
+      return null;
+    }
+    throw error;
+  }
+  if (!transfer) {
+    return null;
+  }
+
+  return transfer satisfies EditableAccountTransfer;
+}
+
+export async function getTransactionLedgerData(): Promise<TransactionLedgerData> {
+  const supabase = await createClient();
+
+  type RawTransactionRow = {
+    id: string;
+    transaction_type: "income" | "expense";
+    description: string;
+    amount: string | number;
+    transaction_date: string;
+    category_id: string;
+    payment_mode: string | null;
+    notes: string | null;
+    created_at: string;
+  };
+
+  type RawTransferRow = {
+    id: string;
+    from_mode: string;
+    to_mode: string;
+    amount: string | number;
+    transfer_date: string;
+    description: string;
+    notes: string | null;
+    created_at: string;
+  };
+
+  const transactionRows: RawTransactionRow[] = [];
+  for (let offset = 0; ; offset += LEDGER_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("finance_transactions")
+      .select(
+        "id, transaction_type, description, amount, transaction_date, category_id, payment_mode, notes, created_at"
+      )
+      .is("deleted_at", null)
+      .order("transaction_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .range(offset, offset + LEDGER_PAGE_SIZE - 1);
+
+    if (error) {
+      throw error;
+    }
+
+    const page = (data ?? []) as RawTransactionRow[];
+    transactionRows.push(...page);
+    if (page.length < LEDGER_PAGE_SIZE) {
+      break;
+    }
+  }
+
+  const transferRows: RawTransferRow[] = [];
+  for (let offset = 0; ; offset += LEDGER_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("account_transfers")
+      .select(
+        "id, from_mode, to_mode, amount, transfer_date, description, notes, created_at"
+      )
+      .is("deleted_at", null)
+      .order("transfer_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .range(offset, offset + LEDGER_PAGE_SIZE - 1);
+
+    if (error) {
+      if (isMissingTransfersTableError(error)) {
+        break;
+      }
+      throw error;
+    }
+
+    const page = (data ?? []) as RawTransferRow[];
+    transferRows.push(...page);
+    if (page.length < LEDGER_PAGE_SIZE) {
+      break;
+    }
+  }
+
+  const categoryIds = [
+    ...new Set(transactionRows.map((transaction) => transaction.category_id)),
+  ];
+  const { data: categories, error: categoryError } = categoryIds.length
+    ? await supabase
+        .from("finance_categories")
+        .select("id, name")
+        .in("id", categoryIds)
+    : { data: [], error: null };
+
+  if (categoryError) {
+    throw categoryError;
+  }
+
+  const categoryNames = new Map(
+    (categories ?? []).map((category) => [category.id, category.name])
+  );
+
+  let incomePaise = BigInt("0");
+  let expensePaise = BigInt("0");
+  const accountTotals = new Map<string, bigint>(
+    Object.keys(TRANSACTION_PAYMENT_MODES).map((mode) => [mode, BigInt("0")])
+  );
+  const categorySet = new Set<string>();
+
+  type SortableEntry = TransactionLedgerEntry & { createdAt: string };
+  const sortableEntries: SortableEntry[] = [];
+
+  for (const row of transactionRows) {
+    const amountPaise = moneyToPaise(String(row.amount));
+    if (amountPaise === null) {
+      throw new Error(`Transaction ${row.id} has an invalid amount.`);
+    }
+
+    const categoryName = categoryNames.get(row.category_id) ?? "Other";
+    categorySet.add(categoryName);
+
+    const normalizedMode = row.payment_mode?.toLowerCase().trim() ?? null;
+    if (row.transaction_type === "income") {
+      incomePaise += amountPaise;
+      if (normalizedMode && accountTotals.has(normalizedMode)) {
+        accountTotals.set(
+          normalizedMode,
+          (accountTotals.get(normalizedMode) ?? BigInt("0")) + amountPaise
+        );
+      }
+    } else {
+      expensePaise += amountPaise;
+      if (normalizedMode && accountTotals.has(normalizedMode)) {
+        accountTotals.set(
+          normalizedMode,
+          (accountTotals.get(normalizedMode) ?? BigInt("0")) - amountPaise
+        );
+      }
+    }
+
+    sortableEntries.push({
+      id: row.id,
+      flow: row.transaction_type === "income" ? "credit" : "debit",
+      date: row.transaction_date,
+      category: categoryName,
+      description: row.description,
+      amount: formatSignedPaise(amountPaise),
+      mode: normalizedMode,
+      fromMode: null,
+      toMode: null,
+      notes: row.notes,
+      editHref: `/transactions/${row.id}/edit`,
+      createdAt: row.created_at,
+    });
+  }
+
+  for (const transfer of transferRows) {
+    const amountPaise = moneyToPaise(String(transfer.amount));
+    if (amountPaise === null) {
+      throw new Error(`Transfer ${transfer.id} has an invalid amount.`);
+    }
+
+    const fromMode = transfer.from_mode.toLowerCase().trim();
+    const toMode = transfer.to_mode.toLowerCase().trim();
+
+    if (accountTotals.has(fromMode)) {
+      accountTotals.set(
+        fromMode,
+        (accountTotals.get(fromMode) ?? BigInt("0")) - amountPaise
+      );
+    }
+    if (accountTotals.has(toMode)) {
+      accountTotals.set(
+        toMode,
+        (accountTotals.get(toMode) ?? BigInt("0")) + amountPaise
+      );
+    }
+
+    categorySet.add("Account Transfer");
+    sortableEntries.push({
+      id: `transfer:${transfer.id}`,
+      flow: "transfer",
+      date: transfer.transfer_date,
+      category: "Account Transfer",
+      description: transfer.description,
+      amount: formatSignedPaise(amountPaise),
+      mode: null,
+      fromMode,
+      toMode,
+      notes: transfer.notes,
+      editHref: `/transactions/transfers/${transfer.id}/edit`,
+      createdAt: transfer.created_at,
+    });
+  }
+
+  sortableEntries.sort((left, right) => {
+    if (left.date !== right.date) {
+      return left.date < right.date ? 1 : -1;
+    }
+    if (left.createdAt !== right.createdAt) {
+      return left.createdAt < right.createdAt ? 1 : -1;
+    }
+    return 0;
+  });
+
+  const entries: TransactionLedgerEntry[] = sortableEntries.map((entry) => ({
+    id: entry.id,
+    flow: entry.flow,
+    date: entry.date,
+    category: entry.category,
+    description: entry.description,
+    amount: entry.amount,
+    mode: entry.mode,
+    fromMode: entry.fromMode,
+    toMode: entry.toMode,
+    notes: entry.notes,
+    editHref: entry.editHref,
+  }));
+
+  return {
+    totalIncome: formatSignedPaise(incomePaise),
+    totalExpenses: formatSignedPaise(expensePaise),
+    netBalance: formatSignedPaise(incomePaise - expensePaise),
+    accountBalances: Object.entries(TRANSACTION_PAYMENT_MODES).map(
+      ([mode, label]) => ({
+        mode,
+        label,
+        balance: formatSignedPaise(accountTotals.get(mode) ?? BigInt("0")),
+      })
+    ),
+    categories: [...categorySet].sort((a, b) => a.localeCompare(b)),
+    entries,
+  };
+}
 
 export async function getFinanceTransaction(transactionId: string) {
   const supabase = await createClient();
@@ -223,48 +549,4 @@ export async function getRecentActivities(limit: number) {
     .slice(0, limit) satisfies RecentActivity[];
 }
 
-export function formatRupees(amount: string | number) {
-  const match = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(String(amount));
-  if (!match) {
-    throw new Error("Cannot format an invalid monetary amount.");
-  }
-
-  const [, sign, wholePart, fractionPart = ""] = match;
-  const fraction = fractionPart.padEnd(2, "0");
-  let digits = wholePart.replace(/^0+(?=\d)/, "");
-
-  if (fraction >= "50") {
-    const incremented = digits.split("");
-    let carry = true;
-
-    for (let index = incremented.length - 1; index >= 0 && carry; index -= 1) {
-      if (incremented[index] === "9") {
-        incremented[index] = "0";
-      } else {
-        incremented[index] = String(Number(incremented[index]) + 1);
-        carry = false;
-      }
-    }
-
-    digits = carry ? `1${incremented.join("")}` : incremented.join("");
-  }
-
-  const lastThree = digits.slice(-3);
-  const preceding = digits.slice(0, -3);
-  const grouped = preceding
-    ? `${preceding.replace(/\B(?=(\d{2})+(?!\d))/g, ",")},${lastThree}`
-    : lastThree;
-
-  return `${sign}₹${grouped}`;
-}
-
-export function formatTransactionDate(value: string) {
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(date);
-}
+export { formatRupees, formatTransactionDate } from "@/lib/finance/format";
