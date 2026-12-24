@@ -1,9 +1,29 @@
+import { Suspense } from "react";
 import { randomUUID } from "node:crypto";
+import { io } from "next/cache";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { TransferForm } from "@/components/transactions/transfer-form";
 
 export default function NewTransferPage() {
+  return (
+    <Suspense
+      fallback={
+        <div
+          aria-busy="true"
+          className="mx-auto w-full max-w-2xl rounded-3xl border border-border bg-surface p-8 text-sm text-muted"
+        >
+          Loading transfer form…
+        </div>
+      }
+    >
+      <NewTransferContent />
+    </Suspense>
+  );
+}
+
+async function NewTransferContent() {
+  await io();
   const today = new Date().toISOString().slice(0, 10);
 
   return (
