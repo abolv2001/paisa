@@ -2,6 +2,16 @@ import { Suspense } from "react";
 import { io } from "next/cache";
 import { resolveReportPeriod } from "@/lib/finance/report-period";
 import { getAnalyticsReport } from "@/lib/finance/reports";
+import {
+  DEFAULT_REPORT_CUSTOMIZATION,
+  mergeUserPreferences,
+  type ReportSectionId,
+} from "@/lib/finance/settings-types";
+import {
+  getDefaultUpcomingMonth,
+  getUpcomingPaymentsForMonth,
+} from "@/lib/finance/upcoming";
+import { createClient } from "@/lib/supabase/server";
 import { ReportsDashboard } from "@/components/reports/reports-dashboard";
 
 type ReportsPageProps = {
@@ -28,9 +38,51 @@ async function ReportsContent({ searchParams }: ReportsPageProps) {
   await io();
 
   const period = resolveReportPeriod(params);
-  const report = await getAnalyticsReport(period);
+  const targetUpcomingMonth =
+    period.mode === "monthly"
+      ? `${period.year}-${String(period.month).padStart(2, "0")}`
+      : getDefaultUpcomingMonth();
 
-  return <ReportsDashboard report={report} />;
+  const supabase = await createClient();
+  const [
+    report,
+    upcomingPayments,
+    {
+      data: { user },
+    },
+  ] = await Promise.all([
+    getAnalyticsReport(period),
+    getUpcomingPaymentsForMonth(targetUpcomingMonth),
+    supabase.auth.getUser(),
+  ]);
+
+  let visibleSectionIds: ReportSectionId[] =
+    DEFAULT_REPORT_CUSTOMIZATION.sections.map((s) => s.id);
+
+  if (user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("preferences")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profile?.preferences) {
+      const merged = mergeUserPreferences(
+        profile.preferences as Parameters<typeof mergeUserPreferences>[0]
+      );
+      visibleSectionIds = merged.reports.sections
+        .filter((s) => s.visible)
+        .map((s) => s.id);
+    }
+  }
+
+  return (
+    <ReportsDashboard
+      report={report}
+      upcomingPayments={upcomingPayments}
+      visibleSectionIds={visibleSectionIds}
+    />
+  );
 }
 
 function ReportsFallback() {

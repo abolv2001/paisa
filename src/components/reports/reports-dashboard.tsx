@@ -1,12 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowDownLeft,
+  ArrowRight,
   ArrowUpRight,
   Calendar,
+  CalendarClock,
   CheckCircle2,
   Coins,
   CreditCard,
@@ -23,9 +26,14 @@ import {
 } from "lucide-react";
 import { formatRupees, formatTransactionDate } from "@/lib/finance/format";
 import { moneyToPaise } from "@/lib/finance/money";
-import type { ReportPeriodMode } from "@/lib/finance/report-period";
+import {
+  formatMonthLabel,
+  type ReportPeriodMode,
+} from "@/lib/finance/report-period";
 import type { AnalyticsReport } from "@/lib/finance/reports";
 import { exportReportToPdf, exportReportToXlsx } from "@/lib/finance/report-export";
+import type { ReportSectionId } from "@/lib/finance/settings-types";
+import type { UpcomingPaymentsData } from "@/lib/finance/upcoming";
 import {
   DonutBreakdownChart,
   HorizontalComparisonBars,
@@ -44,7 +52,16 @@ function toNum(amount: string | number) {
 
 const YEAR_OPTIONS = Array.from({ length: 8 }, (_, idx) => 2022 + idx);
 
-export function ReportsDashboard({ report }: { report: AnalyticsReport }) {
+export function ReportsDashboard({
+  report,
+  upcomingPayments,
+  visibleSectionIds,
+}: {
+  report: AnalyticsReport;
+  upcomingPayments: UpcomingPaymentsData;
+  visibleSectionIds: ReportSectionId[];
+}) {
+  const showSection = (id: ReportSectionId) => visibleSectionIds.includes(id);
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [exporting, setExporting] = useState<"pdf" | "xlsx" | null>(null);
@@ -308,8 +325,10 @@ export function ReportsDashboard({ report }: { report: AnalyticsReport }) {
       )}
 
       {/* 1. Financial Summary (8 KPI cards) */}
-      <section aria-label="Financial summary" className="space-y-3">
-        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+      {(showSection("summary_cards") || showSection("account_balances")) && (
+        <section aria-label="Financial summary" className="space-y-3">
+          {showSection("summary_cards") && (
+            <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           <KpiCard
             label="Total Income"
             value={formatRupees(summary.totalIncome)}
@@ -364,30 +383,34 @@ export function ReportsDashboard({ report }: { report: AnalyticsReport }) {
             icon={<Scale size={18} />}
             tone={isNetWorthPositive ? "positive" : "negative"}
           />
-        </div>
+            </div>
+          )}
 
-        {/* Account Balances Strip */}
-        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted uppercase">
-            <Wallet aria-hidden="true" size={15} className="text-primary" />
-            <span>Liquid Account Balances (through {report.period.endDateInclusive})</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {report.accountBalances.map((acc) => (
-              <span
-                key={acc.mode}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-semibold"
-              >
-                <span className="text-muted">{acc.label}:</span>
-                <span>{formatRupees(acc.balance)}</span>
-              </span>
-            ))}
-          </div>
-        </div>
-      </section>
+          {/* Account Balances Strip */}
+          {showSection("account_balances") && (
+            <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted uppercase">
+                <Wallet aria-hidden="true" size={15} className="text-primary" />
+                <span>Liquid Account Balances (through {report.period.endDateInclusive})</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {report.accountBalances.map((acc) => (
+                  <span
+                    key={acc.mode}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-semibold"
+                  >
+                    <span className="text-muted">{acc.label}:</span>
+                    <span>{formatRupees(acc.balance)}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* 8. Smart Financial Insights */}
-      {insights.length > 0 && (
+      {showSection("smart_insights") && insights.length > 0 && (
         <section aria-labelledby="insights-heading" className="space-y-3">
           <div className="flex items-center gap-2">
             <Sparkles aria-hidden="true" size={18} className="text-primary" />
@@ -430,7 +453,80 @@ export function ReportsDashboard({ report }: { report: AnalyticsReport }) {
         </section>
       )}
 
+      {/* Upcoming Monthly Payments Analysis */}
+      {showSection("upcoming_payments") && (
+        <section aria-labelledby="upcoming-analysis-heading" className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <SectionHeader
+              id="upcoming-analysis-heading"
+              eyebrow="Monthly Commitments"
+              title={`Upcoming Payments (${formatMonthLabel(upcomingPayments.targetMonth)})`}
+              subtitle="Mandatory monthly obligations, paid progress, and remaining dues"
+            />
+            <Link
+              href={`/upcoming?month=${upcomingPayments.targetMonth}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2 text-xs font-semibold transition hover:bg-primary-soft hover:text-primary"
+            >
+              <CalendarClock size={14} />
+              Manage &amp; Mark Payments
+              <ArrowRight size={13} />
+            </Link>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <MiniStat
+              label="Total Mandatory Planned"
+              value={formatRupees(upcomingPayments.summary.totalPlanned)}
+            />
+            <MiniStat
+              label="Paid So Far"
+              value={formatRupees(upcomingPayments.summary.totalPaid)}
+            />
+            <MiniStat
+              label="Remaining Due"
+              value={formatRupees(upcomingPayments.summary.totalRemaining)}
+            />
+          </div>
+
+          {upcomingPayments.items.length > 0 && (
+            <div className="overflow-hidden rounded-3xl border border-border bg-surface shadow-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[600px] text-left text-sm">
+                  <thead className="border-b border-border bg-background/60 text-xs text-muted uppercase">
+                    <tr>
+                      <th className="px-4 py-3">Purpose</th>
+                      <th className="px-4 py-3">Category</th>
+                      <th className="px-4 py-3 text-right">Planned</th>
+                      <th className="px-4 py-3 text-right">Remaining</th>
+                      <th className="px-4 py-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {upcomingPayments.items.map((item) => (
+                      <tr key={item.id}>
+                        <td className="px-4 py-3 font-medium">{item.purpose}</td>
+                        <td className="px-4 py-3 text-xs text-muted">{item.category}</td>
+                        <td className="px-4 py-3 text-right font-semibold">
+                          {formatRupees(item.plannedAmount)}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {formatRupees(item.remainingAmount)}
+                        </td>
+                        <td className="px-4 py-3 capitalize text-xs font-semibold">
+                          {item.status}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
       {/* 2. Income & Expense Analytics */}
+      {showSection("income_expense") && (
       <section aria-labelledby="income-expense-heading" className="space-y-4">
         <SectionHeader
           id="income-expense-heading"
@@ -543,8 +639,10 @@ export function ReportsDashboard({ report }: { report: AnalyticsReport }) {
           </div>
         </div>
       </section>
+      )}
 
       {/* 7. Net Worth Analysis */}
+      {showSection("net_worth") && (
       <section aria-labelledby="net-worth-heading" className="space-y-4">
         <SectionHeader
           id="net-worth-heading"
@@ -614,8 +712,10 @@ export function ReportsDashboard({ report }: { report: AnalyticsReport }) {
           </div>
         </div>
       </section>
+      )}
 
       {/* 3. Loan & Debt Analytics */}
+      {showSection("loans") && (
       <section aria-labelledby="loans-heading" className="space-y-4">
         <SectionHeader
           id="loans-heading"
@@ -746,8 +846,10 @@ export function ReportsDashboard({ report }: { report: AnalyticsReport }) {
           </div>
         )}
       </section>
+      )}
 
       {/* 4. Savings & Chitty Analytics */}
+      {showSection("savings_chitty") && (
       <section aria-labelledby="savings-chitty-heading" className="space-y-4">
         <SectionHeader
           id="savings-chitty-heading"
@@ -860,8 +962,10 @@ export function ReportsDashboard({ report }: { report: AnalyticsReport }) {
           </div>
         )}
       </section>
+      )}
 
       {/* 5. Money Lent & Receivables */}
+      {showSection("lending") && (
       <section aria-labelledby="lending-heading" className="space-y-4">
         <SectionHeader
           id="lending-heading"
@@ -896,8 +1000,10 @@ export function ReportsDashboard({ report }: { report: AnalyticsReport }) {
           />
         </div>
       </section>
+      )}
 
       {/* 6. Insurance Analytics */}
+      {showSection("insurance") && (
       <section aria-labelledby="insurance-heading" className="space-y-4">
         <SectionHeader
           id="insurance-heading"
@@ -1001,6 +1107,7 @@ export function ReportsDashboard({ report }: { report: AnalyticsReport }) {
           </div>
         )}
       </section>
+      )}
     </div>
   );
 }
