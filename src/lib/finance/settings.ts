@@ -1,8 +1,8 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { resolveReportPeriod } from "@/lib/finance/report-period";
-import { getAnalyticsReport } from "@/lib/finance/reports";
+import { moneyToPaise } from "@/lib/finance/money";
+import { getCurrentIstYearMonth } from "@/lib/finance/report-period";
 import {
   DEFAULT_USER_PREFERENCES,
   mergeUserPreferences,
@@ -10,6 +10,14 @@ import {
   type SettingsPageData,
   type TrashedRecordItem,
 } from "@/lib/finance/settings-types";
+
+function formatPaise(value: bigint) {
+  const neg = value < BigInt("0");
+  const abs = neg ? -value : value;
+  return `${neg ? "-" : ""}${abs / BigInt("100")}.${(abs % BigInt("100"))
+    .toString()
+    .padStart(2, "0")}`;
+}
 
 export async function getSettingsPageData(): Promise<SettingsPageData> {
   const supabase = await createClient();
@@ -108,7 +116,10 @@ export async function getSettingsPageData(): Promise<SettingsPageData> {
     usageCount: usageMap.get(c.id) ?? 0,
   }));
 
-  // Trashed records across modules
+  const { year, month } = getCurrentIstYearMonth();
+  const monthStart = `${year}-${String(month).padStart(2, "0")}-01`;
+
+  // Trashed records across modules + lightweight preview stats
   const [
     trashedTx,
     trashedLoans,
@@ -116,7 +127,11 @@ export async function getSettingsPageData(): Promise<SettingsPageData> {
     trashedChitties,
     trashedLending,
     trashedPolicies,
-    analytics,
+    monthTxRes,
+    activeLoansRes,
+    loanBalancesRes,
+    savingsBalRes,
+    lendingBalRes,
   ] = await Promise.all([
     supabase
       .from("finance_transactions")
@@ -160,8 +175,63 @@ export async function getSettingsPageData(): Promise<SettingsPageData> {
       .not("deleted_at", "is", null)
       .order("deleted_at", { ascending: false })
       .limit(30),
-    getAnalyticsReport(resolveReportPeriod({ period: "monthly" })),
+    supabase
+      .from("finance_transactions")
+      .select("transaction_type, amount")
+      .eq("user_id", user.id)
+      .gte("transaction_date", monthStart)
+      .is("deleted_at", null),
+    supabase
+      .from("loans")
+      .select("emi_amount, status")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .is("deleted_at", null),
+    supabase
+      .from("loan_balances")
+      .select("outstanding_balance")
+      .eq("user_id", user.id),
+    supabase
+      .from("savings_account_balances")
+      .select("current_balance")
+      .eq("user_id", user.id),
+    supabase
+      .from("lending_record_balances")
+      .select("outstanding_balance")
+      .eq("user_id", user.id),
   ]);
+
+  let monthIncome = BigInt("0");
+  let monthExpenses = BigInt("0");
+  for (const tx of monthTxRes.data ?? []) {
+    const amt = moneyToPaise(String(tx.amount)) ?? BigInt("0");
+    if (tx.transaction_type === "income") monthIncome += amt;
+    else monthExpenses += amt;
+  }
+
+  let monthlyEmi = BigInt("0");
+  for (const l of activeLoansRes.data ?? []) {
+    monthlyEmi += moneyToPaise(String(l.emi_amount)) ?? BigInt("0");
+  }
+
+  let outstandingDebt = BigInt("0");
+  for (const lb of loanBalancesRes.data ?? []) {
+    const amt = moneyToPaise(String(lb.outstanding_balance)) ?? BigInt("0");
+    if (amt > BigInt("0")) outstandingDebt += amt;
+  }
+
+  let totalSavings = BigInt("0");
+  for (const sb of savingsBalRes.data ?? []) {
+    totalSavings += moneyToPaise(String(sb.current_balance)) ?? BigInt("0");
+  }
+
+  let totalReceivables = BigInt("0");
+  for (const lrb of lendingBalRes.data ?? []) {
+    const amt = moneyToPaise(String(lrb.outstanding_balance)) ?? BigInt("0");
+    if (amt > BigInt("0")) totalReceivables += amt;
+  }
+
+  const netWorth = totalSavings + totalReceivables - outstandingDebt;
 
   const trashedRecords: TrashedRecordItem[] = [
     ...(trashedTx.data ?? []).map((r) => ({
@@ -253,13 +323,13 @@ export async function getSettingsPageData(): Promise<SettingsPageData> {
     savingsTypes: ["Bank Account", "Cash Reserve", "Other"],
     trashedRecords,
     dashboardPreviewStats: {
-      totalIncome: analytics.summary.totalIncome,
-      totalExpenses: analytics.summary.totalExpenses,
-      outstandingDebt: analytics.summary.outstandingDebt,
-      monthlyEmi: analytics.loans.totalMonthlyEmi,
-      totalSavings: analytics.savingsAndChitty.totalSavingsBalance,
-      totalReceivables: analytics.summary.totalReceivables,
-      netWorth: analytics.summary.netWorth,
+      totalIncome: formatPaise(monthIncome),
+      totalExpenses: formatPaise(monthExpenses),
+      outstandingDebt: formatPaise(outstandingDebt),
+      monthlyEmi: formatPaise(monthlyEmi),
+      totalSavings: formatPaise(totalSavings),
+      totalReceivables: formatPaise(totalReceivables),
+      netWorth: formatPaise(netWorth),
     },
     syncInfo: {
       status: "synced",

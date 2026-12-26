@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { randomUUID } from "node:crypto";
 import { io } from "next/cache";
-import { notFound } from "next/navigation";
 import { formatRupees } from "@/lib/finance/transactions";
 import { getLendingLedger } from "@/lib/finance/managed-ledgers";
 import { EntryPageShell } from "@/components/quick-actions/entry-page-shell";
@@ -11,13 +10,22 @@ type LendingRepaymentPageProps = {
   params: Promise<{ recordId: string }>;
 };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function LendingRepaymentPage({
   params,
 }: LendingRepaymentPageProps) {
   return (
-    <Suspense fallback={<div aria-busy="true" className="rounded-3xl border border-border bg-surface p-8 text-sm text-muted">Loading repayment form…</div>}>
+    <Suspense
+      fallback={
+        <div
+          aria-busy="true"
+          className="rounded-3xl border border-border bg-surface p-8 text-sm text-muted"
+        >
+          Loading repayment form…
+        </div>
+      }
+    >
       <LendingRepaymentContent params={params} />
     </Suspense>
   );
@@ -26,17 +34,42 @@ export default function LendingRepaymentPage({
 async function LendingRepaymentContent({
   params,
 }: LendingRepaymentPageProps) {
+  await io();
   const { recordId } = await params;
   if (!UUID.test(recordId)) {
-    notFound();
+    return (
+      <EntryPageShell
+        eyebrow="Money lent"
+        title="Invalid lending record"
+        description="The lending record ID in this link is not valid."
+        backHref="/lending"
+        backLabel="Back to Money Lent"
+      >
+        <p className="mt-6 text-sm text-muted">
+          Please go back and select a record again.
+        </p>
+      </EntryPageShell>
+    );
   }
 
-  await io();
   const records = await getLendingLedger();
   const record = records.find((item) => item.id === recordId);
   if (!record) {
-    notFound();
+    return (
+      <EntryPageShell
+        eyebrow="Money lent"
+        title="Record not found"
+        description={`No active lending record matched ID ${recordId}.`}
+        backHref="/lending"
+        backLabel="Back to Money Lent"
+      >
+        <p className="mt-6 text-sm text-muted">
+          This record may have been deleted or belongs to a different account.
+        </p>
+      </EntryPageShell>
+    );
   }
+
   const hasOutstandingAmount = record.remaining_amount !== "0.00";
 
   return (

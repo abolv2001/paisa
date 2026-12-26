@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { TRANSACTION_PAYMENT_MODES } from "@/lib/finance/categories";
 import { moneyToPaise, normalizeMoney, sumMoneyAmounts } from "@/lib/finance/money";
@@ -97,7 +98,7 @@ export async function recordLendingRepaymentAction(
 
   const { data: record, error: recordError } = await supabase
     .from("lending_records")
-    .select("id, amount_lent")
+    .select("id, amount_lent, person_id")
     .eq("id", lendingRecordId)
     .eq("user_id", user.id)
     .is("deleted_at", null)
@@ -154,6 +155,12 @@ export async function recordLendingRepaymentAction(
     });
 
   if (insertError?.code === "23514") {
+    if (insertError.message?.includes("payment_mode")) {
+      return {
+        error:
+          "This payment account is not enabled in Supabase yet. Run migration 20261221170000_lending_repayments_and_policy_edits.sql in Supabase SQL Editor.",
+      };
+    }
     return { error: "Repayment cannot be greater than the remaining amount." };
   }
   if (insertError?.code === "23505") {
@@ -164,5 +171,56 @@ export async function recordLendingRepaymentAction(
     return { error: "We couldn't save this repayment. Please try again." };
   }
 
+  // Also record the repayment as an Income transaction in finance_transactions
+  const { data: person } = await supabase
+    .from("lending_people")
+    .select("name")
+    .eq("id", record.person_id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  const personName = person?.name ?? "Borrower";
+
+  const { data: incomeCategories } = await supabase
+    .from("finance_categories")
+    .select("id, name")
+    .eq("user_id", user.id)
+    .eq("category_type", "income")
+    .is("deleted_at", null);
+
+  let categoryId = (incomeCategories ?? []).find(
+    (c) => c.name.toLowerCase() === "lending repayment"
+  )?.id;
+
+  if (!categoryId) {
+    const { data: createdCat } = await supabase
+      .from("finance_categories")
+      .insert({
+        user_id: user.id,
+        category_type: "income",
+        name: "Lending Repayment",
+      })
+      .select("id")
+      .maybeSingle();
+    categoryId = createdCat?.id;
+  }
+
+  if (categoryId) {
+    await supabase.from("finance_transactions").insert({
+      user_id: user.id,
+      category_id: categoryId,
+      transaction_type: "income",
+      description: `Repayment from ${personName}`,
+      amount,
+      transaction_date: paymentDate,
+      payment_mode: paymentMode,
+      notes: reference || null,
+      client_mutation_id: mutationValue,
+    });
+  }
+
+  revalidatePath("/lending");
+  revalidatePath("/transactions");
+  revalidatePath("/reports");
   redirect("/lending");
 }

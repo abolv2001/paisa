@@ -45,7 +45,11 @@ export function UpcomingPaymentsManager({
 
   const [customPayId, setCustomPayId] = useState<string | null>(null);
   const [customPayAmount, setCustomPayAmount] = useState("");
-  const [paymentMode, setPaymentMode] = useState<string>("sib");
+  const [rowModes, setRowModes] = useState<Record<string, string>>({});
+
+  function getRowMode(id: string) {
+    return rowModes[id] ?? "sib";
+  }
 
   function handleMonthChange(nextMonth: string) {
     setMonthInput(nextMonth);
@@ -277,27 +281,10 @@ export function UpcomingPaymentsManager({
 
       {/* Upcoming Payments Table */}
       <section className="overflow-hidden rounded-3xl border border-border bg-surface shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+        <div className="border-b border-border px-5 py-4">
           <h2 className="text-base font-semibold">
             {formatMonthLabel(data.targetMonth)} Payment Checklist
           </h2>
-          <div className="flex items-center gap-2 text-xs">
-            <label htmlFor="up-pay-mode" className="font-medium text-muted">
-              Pay from account:
-            </label>
-            <select
-              id="up-pay-mode"
-              value={paymentMode}
-              onChange={(e) => setPaymentMode(e.target.value)}
-              className="min-h-8 rounded-lg border border-border bg-background px-2.5 text-xs font-semibold outline-none focus-visible:border-primary"
-            >
-              {Object.entries(TRANSACTION_PAYMENT_MODES).map(([val, label]) => (
-                <option key={val} value={val}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
 
         {data.items.length === 0 ? (
@@ -368,7 +355,26 @@ export function UpcomingPaymentsManager({
                       </td>
                       <td className="px-4 py-3.5 text-right">
                         {customPayId === item.id ? (
-                          <div className="inline-flex items-center gap-1.5">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <select
+                              aria-label={`Account for ${item.purpose}`}
+                              value={getRowMode(item.id)}
+                              onChange={(e) =>
+                                setRowModes((prev) => ({
+                                  ...prev,
+                                  [item.id]: e.target.value,
+                                }))
+                              }
+                              className="min-h-7 rounded-lg border border-border bg-background px-2 text-xs font-semibold outline-none focus-visible:border-primary"
+                            >
+                              {Object.entries(TRANSACTION_PAYMENT_MODES).map(
+                                ([val, label]) => (
+                                  <option key={val} value={val}>
+                                    {label}
+                                  </option>
+                                )
+                              )}
+                            </select>
                             <input
                               type="text"
                               inputMode="decimal"
@@ -386,7 +392,7 @@ export function UpcomingPaymentsManager({
                                     id: item.id,
                                     mode: "custom",
                                     customAmount: customPayAmount,
-                                    paymentMode,
+                                    paymentMode: getRowMode(item.id),
                                   });
                                   setToast(res);
                                   if (res.ok) {
@@ -411,6 +417,25 @@ export function UpcomingPaymentsManager({
                           <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                             {!isPaid && (
                               <>
+                                <select
+                                  aria-label={`Account for ${item.purpose}`}
+                                  value={getRowMode(item.id)}
+                                  onChange={(e) =>
+                                    setRowModes((prev) => ({
+                                      ...prev,
+                                      [item.id]: e.target.value,
+                                    }))
+                                  }
+                                  className="min-h-7 rounded-lg border border-border bg-background px-2 text-xs font-semibold outline-none focus-visible:border-primary"
+                                >
+                                  {Object.entries(TRANSACTION_PAYMENT_MODES).map(
+                                    ([val, label]) => (
+                                      <option key={val} value={val}>
+                                        {label}
+                                      </option>
+                                    )
+                                  )}
+                                </select>
                                 <button
                                   type="button"
                                   disabled={isPending}
@@ -419,7 +444,7 @@ export function UpcomingPaymentsManager({
                                       const res = await markUpcomingPaymentAction({
                                         id: item.id,
                                         mode: "full",
-                                        paymentMode,
+                                        paymentMode: getRowMode(item.id),
                                       });
                                       setToast(res);
                                     })
