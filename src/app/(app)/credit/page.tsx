@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { io } from "next/cache";
-import { AlertTriangle, Plus, WalletCards } from "lucide-react";
+import { AlertTriangle, Pencil, Plus, WalletCards } from "lucide-react";
 import {
   PAYMENT_MODES,
   TRANSACTION_PAYMENT_MODES,
@@ -184,18 +184,28 @@ async function CreditLedger() {
                         {paymentModeLabel(item.paymentMode)}
                       </td>
                       <td className="px-5 py-4">
-                        {item.remainingAmount === "0.00" ? (
-                          <span className="text-xs font-medium text-muted">
-                            Fully returned
-                          </span>
-                        ) : (
+                        <div className="flex items-center gap-2">
+                          {item.remainingAmount === "0.00" ? (
+                            <span className="text-xs font-medium text-muted">
+                              Fully returned
+                            </span>
+                          ) : (
+                            <Link
+                              href={`/credit/${item.id}/repayments/new`}
+                              className="inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-lg border border-border px-3 text-xs font-semibold transition hover:bg-primary-soft"
+                            >
+                              Record return
+                            </Link>
+                          )}
                           <Link
-                            href={`/credit/${item.id}/repayments/new`}
-                            className="inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-lg border border-border px-3 text-xs font-semibold transition hover:bg-primary-soft"
+                            href={`/credit/${item.id}/edit`}
+                            aria-label={`Edit credit from ${item.personName}`}
+                            title="Edit"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted transition hover:bg-primary-soft hover:text-primary"
                           >
-                            Record return
+                            <Pencil aria-hidden="true" size={14} />
                           </Link>
-                        )}
+                        </div>
                       </td>
                     </tr>
                   ))}

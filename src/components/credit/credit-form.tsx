@@ -4,6 +4,8 @@ import { useActionState, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import {
   createMoneyCreditAction,
+  deleteMoneyCreditAction,
+  updateMoneyCreditAction,
   type CreditFormState,
 } from "@/app/actions/credit";
 import { TRANSACTION_PAYMENT_MODES } from "@/lib/finance/categories";
@@ -20,25 +22,40 @@ export function CreditForm({
   today,
   clientMutationId,
   currentMonthBorrowed,
+  creditId,
+  initialValues,
 }: {
   today: string;
-  clientMutationId: string;
+  clientMutationId?: string;
   currentMonthBorrowed: string;
+  creditId?: string;
+  initialValues?: {
+    personName: string;
+    amount: string;
+    paymentMode: string;
+    purpose: string;
+    creditDate: string;
+    dueDate: string | null;
+    notes: string | null;
+  };
 }) {
-  const [state, formAction, isPending] = useActionState(
-    createMoneyCreditAction,
-    initialState
-  );
-  const [amountInput, setAmountInput] = useState("");
+  const action = creditId
+    ? updateMoneyCreditAction.bind(null, creditId)
+    : createMoneyCreditAction;
+  const [state, formAction, isPending] = useActionState(action, initialState);
+  const [amountInput, setAmountInput] = useState(initialValues?.amount ?? "");
 
   const existingNum = Number(currentMonthBorrowed) || 0;
   const enteredNum = Number(amountInput) || 0;
-  const projectedTotal = existingNum + enteredNum;
+  const previousAmount = initialValues ? Number(initialValues.amount) || 0 : 0;
+  const projectedTotal = existingNum - previousAmount + enteredNum;
   const willExceedLimit = projectedTotal > 5000;
 
   return (
     <form action={formAction} className="mt-7 space-y-5">
-      <input type="hidden" name="clientMutationId" value={clientMutationId} />
+      {clientMutationId && (
+        <input type="hidden" name="clientMutationId" value={clientMutationId} />
+      )}
 
       {willExceedLimit && (
         <div
@@ -71,6 +88,7 @@ export function CreditForm({
             required
             maxLength={120}
             autoComplete="off"
+            defaultValue={initialValues?.personName}
             className={entryFieldClass}
             placeholder="Who did you borrow from?"
           />
@@ -105,7 +123,7 @@ export function CreditForm({
             id="credit-mode"
             name="paymentMode"
             required
-            defaultValue=""
+            defaultValue={initialValues?.paymentMode ?? ""}
             className={entryFieldClass}
           >
             <option value="" disabled>
@@ -130,6 +148,7 @@ export function CreditForm({
             required
             maxLength={200}
             autoComplete="off"
+            defaultValue={initialValues?.purpose}
             className={entryFieldClass}
             placeholder="Reason for borrowing"
           />
@@ -146,7 +165,7 @@ export function CreditForm({
             name="creditDate"
             type="date"
             required
-            defaultValue={today}
+            defaultValue={initialValues?.creditDate ?? today}
             className={entryFieldClass}
           />
         </div>
@@ -159,6 +178,7 @@ export function CreditForm({
             id="credit-due-date"
             name="dueDate"
             type="date"
+            defaultValue={initialValues?.dueDate ?? ""}
             className={entryFieldClass}
           />
         </div>
@@ -173,6 +193,7 @@ export function CreditForm({
           name="notes"
           rows={2}
           maxLength={2000}
+          defaultValue={initialValues?.notes ?? ""}
           className={`${entryFieldClass} resize-y`}
         />
       </div>
@@ -185,8 +206,20 @@ export function CreditForm({
       <EntryActions
         pending={isPending}
         cancelHref="/credit"
-        submitLabel="Save money credit"
+        submitLabel={creditId ? "Save changes" : "Save money credit"}
       />
+      {creditId && (
+        <div className="border-t border-border pt-4">
+          <button
+            type="submit"
+            formAction={deleteMoneyCreditAction.bind(null, creditId)}
+            formNoValidate
+            className="text-xs font-semibold text-rose-600 underline-offset-4 hover:underline dark:text-rose-400"
+          >
+            Delete this credit record
+          </button>
+        </div>
+      )}
     </form>
   );
 }
