@@ -39,6 +39,7 @@ export function InsurancePaymentForm({
   );
   const [policyId, setPolicyId] = useState(policies[0]?.id ?? "new");
   const [policyType, setPolicyType] = useState("health");
+  const [skipPayment, setSkipPayment] = useState(false);
 
   return (
     <form action={formAction} className="mt-7 space-y-5">
@@ -178,31 +179,55 @@ export function InsurancePaymentForm({
           <label htmlFor="policy-notes" className="text-sm font-medium">Policy notes <span className="text-muted">(optional)</span></label>
           <textarea id="policy-notes" name="policyNotes" rows={2} maxLength={2000} className={`${entryFieldClass} resize-y`} />
         </div>
+        {policyId === "new" && (
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background px-4 py-3 text-sm">
+            <input
+              type="checkbox"
+              name="skipPayment"
+              value="1"
+              checked={skipPayment}
+              onChange={(event) => setSkipPayment(event.currentTarget.checked)}
+              className="h-4 w-4 accent-[var(--primary)]"
+            />
+            <span>
+              Policy only — skip today&apos;s payment (e.g. financed via loan / paid earlier)
+            </span>
+          </label>
+        )}
       </fieldset>
 
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div className="space-y-2">
-          <label htmlFor="insurance-payment-amount" className="text-sm font-medium">Payment amount (₹) <span className="text-muted">(optional)</span></label>
-          <input id="insurance-payment-amount" name="amount" type="text" inputMode="decimal" maxLength={16} className={entryFieldClass} placeholder="Defaults to regular premium" />
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="insurance-payment-date" className="text-sm font-medium">Payment date</label>
-          <input id="insurance-payment-date" name="paymentDate" type="date" required defaultValue={today} className={entryFieldClass} />
-        </div>
-      </div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <PaymentModeField />
-        <div className="space-y-2">
-          <label htmlFor="insurance-reference" className="text-sm font-medium">Reference <span className="text-muted">(optional)</span></label>
-          <input id="insurance-reference" name="reference" maxLength={160} className={entryFieldClass} />
-        </div>
-      </div>
-      <p className="text-xs leading-5 text-muted">
-        This payment is also recorded as an Insurance Payment expense.
-      </p>
+      {!(policyId === "new" && skipPayment) && (
+        <>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="space-y-2">
+              <label htmlFor="insurance-payment-amount" className="text-sm font-medium">Payment amount (₹) <span className="text-muted">(optional)</span></label>
+              <input id="insurance-payment-amount" name="amount" type="text" inputMode="decimal" maxLength={16} className={entryFieldClass} placeholder="Defaults to regular premium" />
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="insurance-payment-date" className="text-sm font-medium">Payment date</label>
+              <input id="insurance-payment-date" name="paymentDate" type="date" required defaultValue={today} className={entryFieldClass} />
+            </div>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <PaymentModeField />
+            <div className="space-y-2">
+              <label htmlFor="insurance-reference" className="text-sm font-medium">Reference <span className="text-muted">(optional)</span></label>
+              <input id="insurance-reference" name="reference" maxLength={160} className={entryFieldClass} />
+            </div>
+          </div>
+          <p className="text-xs leading-5 text-muted">
+            This payment is also recorded as an Insurance Payment expense.
+          </p>
+        </>
+      )}
 
       <EntryFeedback error={state.error} saved={saved} savedLabel="Insurance payment" />
-      <EntryActions pending={isPending} submitLabel="Save insurance payment" />
+      <EntryActions
+        pending={isPending}
+        submitLabel={
+          policyId === "new" && skipPayment ? "Save policy" : "Save insurance payment"
+        }
+      />
     </form>
   );
 }

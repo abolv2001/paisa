@@ -335,10 +335,11 @@ export async function recordInsurancePaymentAction(
   const renewalDateValue = formData.get("renewalDate");
   const nomineeValue = formData.get("nomineeDetails");
   const policyNotesValue = formData.get("policyNotes");
-  const amountValue = formData.get("amount");
-  const dateValue = formData.get("paymentDate");
-  const modeValue = formData.get("paymentMode");
-  const referenceValue = formData.get("reference");
+  const skipPayment = formData.get("skipPayment") === "1";
+  const amountValue = formData.get("amount") ?? "";
+  const dateValue = formData.get("paymentDate") ?? "";
+  const modeValue = formData.get("paymentMode") ?? "";
+  const referenceValue = formData.get("reference") ?? "";
   const mutationValue = formData.get("clientMutationId");
 
   const values = [
@@ -419,14 +420,16 @@ export async function recordInsurancePaymentAction(
   if (policyId !== "new" && !UUID_V4.test(policyId)) {
     return { error: "Choose an existing policy or create a new one." };
   }
-  if (!isValidDate(paymentDate)) {
-    return { error: "Choose a valid payment date." };
-  }
-  if (!isPaymentMode(mode)) {
-    return { error: "Choose a valid payment account." };
-  }
-  if (reference.length > 160) {
-    return { error: "Reference must be 160 characters or fewer." };
+  if (!(policyId === "new" && skipPayment)) {
+    if (!isValidDate(paymentDate)) {
+      return { error: "Choose a valid payment date." };
+    }
+    if (!isPaymentMode(mode)) {
+      return { error: "Choose a valid payment account." };
+    }
+    if (reference.length > 160) {
+      return { error: "Reference must be 160 characters or fewer." };
+    }
   }
   if (!paidBeforeTracking) {
     return { error: "Enter a valid amount already paid before tracking." };
@@ -503,6 +506,9 @@ export async function recordInsurancePaymentAction(
     if (policyError || !policy) {
       console.error("Insurance policy creation failed", policyError);
       return { error: "We couldn't create the insurance policy." };
+    }
+    if (skipPayment) {
+      redirect("/insurance");
     }
     resolvedPolicyId = policy.id;
     resolvedPremiumAmount = premiumAmount;
