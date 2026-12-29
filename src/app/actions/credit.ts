@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { TRANSACTION_PAYMENT_MODES } from "@/lib/finance/categories";
 import { moneyToPaise, normalizeMoney } from "@/lib/finance/money";
+import { getDefaultUpcomingMonth } from "@/lib/finance/upcoming";
 import { createClient } from "@/lib/supabase/server";
 
 export type CreditFormState = {
@@ -179,7 +180,22 @@ export async function createMoneyCreditAction(
     });
   }
 
+  // Also add to Upcoming Payments so it appears in the monthly mandatory payment checklist
+  const targetMonth = dueDate ? dueDate.slice(0, 7) : getDefaultUpcomingMonth();
+  await supabase.from("upcoming_payments").insert({
+    user_id: user.id,
+    target_month: targetMonth,
+    purpose: `Credit return - ${personName}`.slice(0, 200),
+    category: "Debt Return",
+    planned_amount: amount,
+    paid_amount: "0.00",
+    due_date: dueDate || null,
+    status: "pending",
+    notes: purpose,
+  });
+
   revalidatePath("/credit");
+  revalidatePath("/upcoming");
   revalidatePath("/transactions");
   revalidatePath("/reports");
   redirect("/credit");
@@ -321,6 +337,7 @@ export async function recordCreditRepaymentAction(
   }
 
   revalidatePath("/credit");
+  revalidatePath("/upcoming");
   revalidatePath("/transactions");
   revalidatePath("/reports");
   redirect("/credit");

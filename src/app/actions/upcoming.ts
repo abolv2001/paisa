@@ -234,10 +234,36 @@ export async function markUpcomingPaymentAction(input: {
         syncedModule = `Insurance (${matchedPolicy.policy_name}) & Transactions`;
       }
     }
+  } else if (row.category === "Debt Return") {
+    const { data: credits } = await supabase
+      .from("money_credits")
+      .select("id, person_name")
+      .eq("user_id", user.id)
+      .is("deleted_at", null);
+
+    const matchedCredit = (credits ?? []).find((c) =>
+      purposeLower.includes(c.person_name.toLowerCase().trim())
+    );
+
+    if (matchedCredit) {
+      await supabase.from("money_credit_repayments").insert({
+        user_id: user.id,
+        credit_id: matchedCredit.id,
+        amount_paid: deltaAmountStr,
+        payment_date: today,
+        payment_mode: paymentMode,
+        notes: "Paid via Upcoming Payments",
+        client_mutation_id: mutationId,
+      });
+      syncedModule = `Money Credit (${matchedCredit.person_name}) & Transactions`;
+    }
   }
 
-  // 2. For general categories (or unmatched domain entries), record directly in finance_transactions
-  if (syncedModule === "Transactions") {
+  // 2. For general categories (or Debt Return / unmatched domain entries), record in finance_transactions
+  if (
+    syncedModule === "Transactions" ||
+    syncedModule.startsWith("Money Credit")
+  ) {
     const { data: existingCategories } = await supabase
       .from("finance_categories")
       .select("id, name")
@@ -358,32 +384,38 @@ export async function importMonthlyCommitmentsAction(
   }
 
   const { supabase, user } = await requireUser();
-  const [loansRes, chittiesRes, insuranceRes, existingRes] = await Promise.all([
-    supabase
-      .from("loans")
-      .select("lender_name, emi_amount, emi_due_day, status")
-      .eq("user_id", user.id)
-      .eq("status", "active")
-      .is("deleted_at", null),
-    supabase
-      .from("chitties")
-      .select("name, monthly_installment, due_day, status")
-      .eq("user_id", user.id)
-      .eq("status", "active")
-      .is("deleted_at", null),
-    supabase
-      .from("insurance_policies")
-      .select("policy_name, premium_amount, renewal_date, status")
-      .eq("user_id", user.id)
-      .eq("status", "active")
-      .is("deleted_at", null),
-    supabase
-      .from("upcoming_payments")
-      .select("purpose")
-      .eq("user_id", user.id)
-      .eq("target_month", targetMonth)
-      .is("deleted_at", null),
-  ]);
+  const [loansRes, chittiesRes, insuranceRes, creditsRes, existingRes] =
+    await Promise.all([
+      supabase
+        .from("loans")
+        .select("lender_name, emi_amount, emi_due_day, status")
+        .eq("user_id", user.id)
+        .eq("status", "active")
+        .is("deleted_at", null),
+      supabase
+        .from("chitties")
+        .select("name, monthly_installment, due_day, status")
+        .eq("user_id", user.id)
+        .eq("status", "active")
+        .is("deleted_at", null),
+      supabase
+        .from("insurance_policies")
+        .select("policy_name, premium_amount, renewal_date, status")
+        .eq("user_id", user.id)
+        .eq("status", "active")
+        .is("deleted_at", null),
+      supabase
+        .from("money_credits")
+        .select("id, person_name, amount, due_date")
+        .eq("user_id", user.id)
+        .is("deleted_at", null),
+      supabase
+        .from("upcoming_payments")
+        .select("purpose")
+        .eq("user_id", user.id)
+        .eq("target_month", targetMonth)
+        .is("deleted_at", null),
+    ]);
 
   const existingPurposes = new Set(
     (existingRes.data ?? []).map((r) => r.purpose.toLowerCase().trim())
@@ -456,6 +488,24 @@ export async function importMonthlyCommitmentsAction(
         status: "pending",
       });
     }
+  }
+
+  for (const cred of creditsRes.data ?? []) {
+    if (cred.due_date && !cred.due_date.startsWith(targetMonth)) {
+      continue;
+    }
+    const purpose = `Credit return - ${cred.person_name}`;
+    if (existingPurposes.has(purpose.toLowerCase())) continue;
+    toInsert.push({
+      user_id: user.id,
+      target_month: targetMonth,
+      purpose,
+      category: "Debt Return",
+      planned_amount: cred.amount,
+      paid_amount: "0.00",
+      due_date: cred.due_date,
+      status: "pending",
+    });
   }
 
   if (toInsert.length === 0) {

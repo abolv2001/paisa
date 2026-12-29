@@ -589,10 +589,11 @@ export async function recordChittyPaymentAction(
   const commissionValue = formData.get("commissionOrDiscount");
   const deductionsValue = formData.get("otherDeductions");
   const chittyNotesValue = formData.get("chittyNotes");
-  const amountValue = formData.get("amount");
-  const paymentDateValue = formData.get("paymentDate");
-  const modeValue = formData.get("paymentMode");
-  const referenceValue = formData.get("reference");
+  const skipChittyPayment = formData.get("skipPayment") === "1";
+  const amountValue = formData.get("amount") ?? "";
+  const paymentDateValue = formData.get("paymentDate") ?? "";
+  const modeValue = formData.get("paymentMode") ?? "";
+  const referenceValue = formData.get("reference") ?? "";
   const mutationValue = formData.get("clientMutationId");
 
   const values = [
@@ -664,14 +665,16 @@ export async function recordChittyPaymentAction(
   if (chittyId !== "new" && !UUID_V4.test(chittyId)) {
     return { error: "Choose an existing chitty or create a new one." };
   }
-  if (!isValidDate(paymentDate)) {
-    return { error: "Choose a valid payment date." };
-  }
-  if (!isPaymentMode(mode)) {
-    return { error: "Choose a valid payment account." };
-  }
-  if (reference.length > 160) {
-    return { error: "Reference must be 160 characters or fewer." };
+  if (!(chittyId === "new" && skipChittyPayment)) {
+    if (!isValidDate(paymentDate)) {
+      return { error: "Choose a valid payment date." };
+    }
+    if (!isPaymentMode(mode)) {
+      return { error: "Choose a valid payment account." };
+    }
+    if (reference.length > 160) {
+      return { error: "Reference must be 160 characters or fewer." };
+    }
   }
 
   if (chittyId === "new") {
@@ -737,6 +740,9 @@ export async function recordChittyPaymentAction(
     if (chittyError || !chitty) {
       console.error("Chitty creation failed", chittyError);
       return { error: "We couldn't create the chitty." };
+    }
+    if (skipChittyPayment) {
+      redirect("/chitties");
     }
     resolvedChittyId = chitty.id;
     resolvedInstallment = monthlyInstallment;

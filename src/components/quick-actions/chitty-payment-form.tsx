@@ -40,6 +40,7 @@ export function ChittyPaymentForm({
   const [chittyId, setChittyId] = useState(
     chitties.find((chitty) => chitty.status === "active")?.id ?? "new"
   );
+  const [skipPayment, setSkipPayment] = useState(false);
 
   return (
     <form action={formAction} className="mt-7 space-y-5">
@@ -111,31 +112,55 @@ export function ChittyPaymentForm({
           <label htmlFor="chitty-notes" className="text-sm font-medium">Notes <span className="text-muted">(optional)</span></label>
           <textarea id="chitty-notes" name="chittyNotes" rows={2} maxLength={2000} className={`${entryFieldClass} resize-y`} />
         </div>
+        {chittyId === "new" && (
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background px-4 py-3 text-sm">
+            <input
+              type="checkbox"
+              name="skipPayment"
+              value="1"
+              checked={skipPayment}
+              onChange={(event) => setSkipPayment(event.currentTarget.checked)}
+              className="h-4 w-4 accent-[var(--primary)]"
+            />
+            <span>
+              Chitty only — skip today&apos;s payment (e.g. already prized / paying from next month)
+            </span>
+          </label>
+        )}
       </fieldset>
 
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div className="space-y-2">
-          <label htmlFor="chitty-payment-amount" className="text-sm font-medium">Payment amount (₹) <span className="text-muted">(optional)</span></label>
-          <input id="chitty-payment-amount" name="amount" type="text" inputMode="decimal" maxLength={16} className={entryFieldClass} placeholder="Defaults to monthly installment" />
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="chitty-payment-date" className="text-sm font-medium">Payment date</label>
-          <input id="chitty-payment-date" name="paymentDate" type="date" required defaultValue={today} className={entryFieldClass} />
-        </div>
-      </div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <PaymentModeField />
-        <div className="space-y-2">
-          <label htmlFor="chitty-reference" className="text-sm font-medium">Reference <span className="text-muted">(optional)</span></label>
-          <input id="chitty-reference" name="reference" maxLength={160} className={entryFieldClass} />
-        </div>
-      </div>
-      <p className="text-xs leading-5 text-muted">
-        This payment is also recorded as a Chitty Payment expense.
-      </p>
+      {!(chittyId === "new" && skipPayment) && (
+        <>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="space-y-2">
+              <label htmlFor="chitty-payment-amount" className="text-sm font-medium">Payment amount (₹) <span className="text-muted">(optional)</span></label>
+              <input id="chitty-payment-amount" name="amount" type="text" inputMode="decimal" maxLength={16} className={entryFieldClass} placeholder="Defaults to monthly installment" />
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="chitty-payment-date" className="text-sm font-medium">Payment date</label>
+              <input id="chitty-payment-date" name="paymentDate" type="date" required defaultValue={today} className={entryFieldClass} />
+            </div>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <PaymentModeField />
+            <div className="space-y-2">
+              <label htmlFor="chitty-reference" className="text-sm font-medium">Reference <span className="text-muted">(optional)</span></label>
+              <input id="chitty-reference" name="reference" maxLength={160} className={entryFieldClass} />
+            </div>
+          </div>
+          <p className="text-xs leading-5 text-muted">
+            This payment is also recorded as a Chitty Payment expense.
+          </p>
+        </>
+      )}
 
       <EntryFeedback error={state.error} saved={saved} savedLabel="Chitty payment" />
-      <EntryActions pending={isPending} submitLabel="Save chitty payment" />
+      <EntryActions
+        pending={isPending}
+        submitLabel={
+          chittyId === "new" && skipPayment ? "Save chitty" : "Save chitty payment"
+        }
+      />
     </form>
   );
 }
