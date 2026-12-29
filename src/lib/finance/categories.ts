@@ -15,6 +15,7 @@ export const DEFAULT_TRANSACTION_CATEGORIES: Record<
     "Loan Payment",
     "Insurance Payment",
     "Chitty Payment",
+    "Savings",
     "Shopping",
     "Entertainment",
     "Other",
