@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { createClient } from "@/lib/supabase/server";
@@ -12,6 +13,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 }
 
 async function ProfileGate({ children }: { children: ReactNode }) {
+  await io();
   const supabase = await createClient();
   const {
     data: { user },
