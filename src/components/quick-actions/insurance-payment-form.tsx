@@ -6,6 +6,7 @@ import {
   recordInsurancePaymentAction,
   type QuickEntryState,
 } from "@/app/actions/quick-entries";
+import type { PaymentAccountOption } from "@/lib/finance/accounts";
 import {
   EntryActions,
   EntryFeedback,
@@ -25,11 +26,13 @@ const initialState: QuickEntryState = {};
 export function InsurancePaymentForm({
   policies,
   today,
+  accounts,
   clientMutationId,
   saved,
 }: {
   policies: InsurancePolicyOption[];
   today: string;
+  accounts?: PaymentAccountOption[];
   clientMutationId: string;
   saved: boolean;
 }) {
@@ -209,7 +212,7 @@ export function InsurancePaymentForm({
             </div>
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
-            <PaymentModeField />
+            <PaymentModeField accounts={accounts} />
             <div className="space-y-2">
               <label htmlFor="insurance-reference" className="text-sm font-medium">Reference <span className="text-muted">(optional)</span></label>
               <input id="insurance-reference" name="reference" maxLength={160} className={entryFieldClass} />

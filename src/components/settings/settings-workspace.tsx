@@ -58,6 +58,7 @@ import type {
   UserPreferences,
 } from "@/lib/finance/settings-types";
 import { DEFAULT_REPORT_CUSTOMIZATION } from "@/lib/finance/settings-types";
+import { normalizePaymentAccountId } from "@/lib/finance/accounts";
 
 const SECTIONS = [
   { id: "account", label: "Account & Profile", icon: User },
@@ -148,6 +149,7 @@ export function SettingsWorkspace({
 
   // 10. About modals
   const [legalModal, setLegalModal] = useState<"privacy" | "terms" | null>(null);
+  const [newAccountName, setNewAccountName] = useState("");
 
   function notify(ok: boolean, message: string) {
     setToast({ ok, message });
@@ -1258,40 +1260,113 @@ export function SettingsWorkspace({
             </div>
           </section>
 
-          {/* 9. Default Payment Preferences */}
+          {/* 9. Default Payment Preferences & Custom Accounts */}
           <section
             id="payment"
             className="rounded-3xl border border-border bg-surface p-5 shadow-xs sm:p-7"
           >
             <SectionTitle
-              eyebrow="Quick Entry Defaults"
-              title="Default Payment Preferences"
-              subtitle="Pre-selected payment mode when adding new records"
+              eyebrow="Accounts & Quick Entry"
+              title="My Bank & Cash Accounts"
+              subtitle="Add or remove your own bank/cash accounts (e.g. HDFC, SBI, SIB, CASH) shown across Transactions, Loans, Credit, and Reports"
             />
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-3">
-              {(
-                [
-                  ["cash", "Cash"],
-                  ["upi", "UPI"],
-                  ["bank_transfer", "Bank Transfer"],
-                ] as const
-              ).map(([mode, label]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() =>
-                    savePreferences({ ...prefs, defaultPaymentMode: mode })
-                  }
-                  className={`rounded-2xl border p-4 text-left text-sm font-semibold transition ${
-                    prefs.defaultPaymentMode === mode
-                      ? "border-primary bg-primary-soft text-primary"
-                      : "border-border bg-background hover:bg-primary-soft/50"
-                  }`}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const label = newAccountName.trim();
+                const id = normalizePaymentAccountId(label);
+                if (!label || !id) {
+                  notify(false, "Enter a valid account name (letters or numbers).");
+                  return;
+                }
+                if (prefs.paymentAccounts.some((a) => a.id === id)) {
+                  notify(false, "That account already exists.");
+                  return;
+                }
+                setNewAccountName("");
+                savePreferences({
+                  ...prefs,
+                  paymentAccounts: [...prefs.paymentAccounts, { id, label }],
+                });
+              }}
+              className="mt-5 flex flex-wrap gap-2"
+            >
+              <input
+                type="text"
+                maxLength={36}
+                value={newAccountName}
+                onChange={(e) => setNewAccountName(e.target.value)}
+                placeholder="Add account (e.g. HDFC, SBI, GPAY)"
+                className="min-h-10 flex-1 rounded-xl border border-border bg-background px-3.5 text-sm outline-none focus-visible:border-primary"
+              />
+              <button
+                type="submit"
+                disabled={isPending || !newAccountName.trim()}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+              >
+                <Plus size={15} />
+                Add Account
+              </button>
+            </form>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {prefs.paymentAccounts.map((account) => (
+                <div
+                  key={account.id}
+                  className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-1.5 text-sm font-semibold"
                 >
-                  {label}
-                </button>
+                  <span>{account.label}</span>
+                  {prefs.paymentAccounts.length > 1 && (
+                    <button
+                      type="button"
+                      aria-label={`Remove ${account.label}`}
+                      onClick={() =>
+                        savePreferences({
+                          ...prefs,
+                          paymentAccounts: prefs.paymentAccounts.filter(
+                            (a) => a.id !== account.id
+                          ),
+                        })
+                      }
+                      className="rounded-md p-0.5 text-muted hover:text-rose-600"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
               ))}
+            </div>
+
+            <div className="mt-6 border-t border-border pt-5">
+              <p className="text-sm font-semibold">Default Payment Mode</p>
+              <p className="mt-0.5 text-xs text-muted">
+                Pre-selected payment mode preference
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                {(
+                  [
+                    ["cash", "Cash"],
+                    ["upi", "UPI"],
+                    ["bank_transfer", "Bank Transfer"],
+                  ] as const
+                ).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() =>
+                      savePreferences({ ...prefs, defaultPaymentMode: mode })
+                    }
+                    className={`rounded-2xl border p-4 text-left text-sm font-semibold transition ${
+                      prefs.defaultPaymentMode === mode
+                        ? "border-primary bg-primary-soft text-primary"
+                        : "border-border bg-background hover:bg-primary-soft/50"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
           </section>
 

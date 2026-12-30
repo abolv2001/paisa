@@ -5,9 +5,12 @@ import { useActionState } from "react";
 import {
   DEFAULT_TRANSACTION_CATEGORIES,
   PAYMENT_MODES,
-  TRANSACTION_PAYMENT_MODES,
   type FinanceTransactionType,
 } from "@/lib/finance/categories";
+import {
+  DEFAULT_PAYMENT_ACCOUNTS,
+  type PaymentAccountOption,
+} from "@/lib/finance/accounts";
 import {
   createFinanceTransactionAction,
   updateFinanceTransactionAction,
@@ -18,6 +21,7 @@ type TransactionFormProps = {
   transactionType: FinanceTransactionType;
   categories: string[];
   today: string;
+  accounts?: PaymentAccountOption[];
   clientMutationId?: string;
   transactionId?: string;
   initialValues?: {
@@ -36,6 +40,7 @@ export function TransactionForm({
   transactionType,
   categories,
   today,
+  accounts = DEFAULT_PAYMENT_ACCOUNTS,
   clientMutationId,
   transactionId,
   initialValues,
@@ -56,7 +61,7 @@ export function TransactionForm({
   const existingPaymentMode = initialValues?.paymentMode ?? "";
   const hasLegacyPaymentMode =
     existingPaymentMode !== "" &&
-    !Object.hasOwn(TRANSACTION_PAYMENT_MODES, existingPaymentMode);
+    !accounts.some((a) => a.id === existingPaymentMode);
 
   return (
     <form action={formAction} className="mt-7 space-y-5">
@@ -167,9 +172,9 @@ export function TransactionForm({
                 {" (existing)"}
               </option>
             )}
-            {Object.entries(TRANSACTION_PAYMENT_MODES).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
+            {accounts.map((acc) => (
+              <option key={acc.id} value={acc.id}>
+                {acc.label}
               </option>
             ))}
           </select>

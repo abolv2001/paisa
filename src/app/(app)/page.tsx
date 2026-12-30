@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { io } from "next/cache";
 import {
   ArrowDownLeft,
   ArrowRight,
@@ -57,9 +59,7 @@ const quickActions = [
   },
 ];
 
-export default async function HomePage() {
-  const recentTransactions = await getRecentActivities(5);
-
+export default function HomePage() {
   return (
     <div className="space-y-8">
       <header>
@@ -97,34 +97,48 @@ export default async function HomePage() {
         ))}
       </section>
 
-      <section
-        aria-labelledby="recent-transactions-heading"
-        className="rounded-3xl border border-border bg-surface p-5 sm:p-7"
+      <Suspense
+        fallback={
+          <div className="h-48 animate-pulse rounded-3xl border border-border bg-surface" />
+        }
       >
-        <div className="mb-5 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.14em] text-primary uppercase">
-              Latest entries
-            </p>
-            <h2
-              id="recent-transactions-heading"
-              className="mt-1 text-lg font-semibold"
-            >
-              Recent transactions
-            </h2>
-          </div>
-          {recentTransactions.length > 0 && (
-            <Link
-              href="/transactions"
-              className="text-sm font-semibold text-primary underline-offset-4 hover:underline"
-            >
-              View all
-            </Link>
-          )}
-        </div>
-        <TransactionList transactions={recentTransactions} />
-      </section>
-
+        <RecentTransactionsSection />
+      </Suspense>
     </div>
+  );
+}
+
+async function RecentTransactionsSection() {
+  await io();
+  const recentTransactions = await getRecentActivities(5);
+
+  return (
+    <section
+      aria-labelledby="recent-transactions-heading"
+      className="rounded-3xl border border-border bg-surface p-5 sm:p-7"
+    >
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold tracking-[0.14em] text-primary uppercase">
+            Latest entries
+          </p>
+          <h2
+            id="recent-transactions-heading"
+            className="mt-1 text-lg font-semibold"
+          >
+            Recent transactions
+          </h2>
+        </div>
+        {recentTransactions.length > 0 && (
+          <Link
+            href="/transactions"
+            className="text-sm font-semibold text-primary underline-offset-4 hover:underline"
+          >
+            View all
+          </Link>
+        )}
+      </div>
+      <TransactionList transactions={recentTransactions} />
+    </section>
   );
 }

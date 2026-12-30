@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { TRANSACTION_PAYMENT_MODES } from "@/lib/finance/categories";
+import {
+  DEFAULT_PAYMENT_ACCOUNTS,
+  type PaymentAccountOption,
+} from "@/lib/finance/accounts";
 import {
   createAccountTransferAction,
   updateAccountTransferAction,
@@ -11,6 +14,7 @@ import {
 
 type TransferFormProps = {
   today: string;
+  accounts?: PaymentAccountOption[];
   clientMutationId?: string;
   transferId?: string;
   initialValues?: {
@@ -27,6 +31,7 @@ const initialState: TransactionFormState = {};
 
 export function TransferForm({
   today,
+  accounts = DEFAULT_PAYMENT_ACCOUNTS,
   clientMutationId,
   transferId,
   initialValues,
@@ -63,9 +68,9 @@ export function TransferForm({
             <option value="" disabled>
               Choose source account
             </option>
-            {Object.entries(TRANSACTION_PAYMENT_MODES).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
+            {accounts.map((acc) => (
+              <option key={acc.id} value={acc.id}>
+                {acc.label}
               </option>
             ))}
           </select>
@@ -85,9 +90,9 @@ export function TransferForm({
             <option value="" disabled>
               Choose destination account
             </option>
-            {Object.entries(TRANSACTION_PAYMENT_MODES).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
+            {accounts.map((acc) => (
+              <option key={acc.id} value={acc.id}>
+                {acc.label}
               </option>
             ))}
           </select>

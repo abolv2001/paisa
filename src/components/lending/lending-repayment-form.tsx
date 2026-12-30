@@ -5,6 +5,7 @@ import {
   recordLendingRepaymentAction,
   type LendingRepaymentFormState,
 } from "@/app/actions/lending";
+import type { PaymentAccountOption } from "@/lib/finance/accounts";
 import {
   EntryActions,
   EntryFeedback,
@@ -18,11 +19,13 @@ export function LendingRepaymentForm({
   lendingRecordId,
   remainingAmount,
   today,
+  accounts,
   clientMutationId,
 }: {
   lendingRecordId: string;
   remainingAmount: string;
   today: string;
+  accounts?: PaymentAccountOption[];
   clientMutationId: string;
 }) {
   const [state, formAction, isPending] = useActionState(
@@ -65,7 +68,7 @@ export function LendingRepaymentForm({
             className={entryFieldClass}
           />
         </div>
-        <PaymentModeField />
+        <PaymentModeField accounts={accounts} />
       </div>
       <div className="space-y-2">
         <label htmlFor="repayment-reference" className="text-sm font-medium">

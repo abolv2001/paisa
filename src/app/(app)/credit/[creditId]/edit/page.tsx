@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { io } from "next/cache";
 import { CreditForm } from "@/components/credit/credit-form";
 import { EntryPageShell } from "@/components/quick-actions/entry-page-shell";
+import { getUserPaymentAccounts } from "@/lib/finance/accounts-server";
 import { getMoneyCreditLedger } from "@/lib/finance/credit";
 
 type EditCreditPageProps = {
@@ -48,7 +49,10 @@ async function EditCreditContent({ params }: EditCreditPageProps) {
     );
   }
 
-  const ledger = await getMoneyCreditLedger();
+  const [ledger, accounts] = await Promise.all([
+    getMoneyCreditLedger(),
+    getUserPaymentAccounts(),
+  ]);
   const record = ledger.items.find((item) => item.id === creditId);
 
   if (!record) {
@@ -79,6 +83,7 @@ async function EditCreditContent({ params }: EditCreditPageProps) {
     >
       <CreditForm
         today={today}
+        accounts={accounts}
         currentMonthBorrowed={ledger.currentMonthBorrowed}
         creditId={record.id}
         initialValues={{

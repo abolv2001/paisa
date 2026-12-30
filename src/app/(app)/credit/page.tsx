@@ -2,10 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { io } from "next/cache";
 import { AlertTriangle, Pencil, Plus, WalletCards } from "lucide-react";
-import {
-  PAYMENT_MODES,
-  TRANSACTION_PAYMENT_MODES,
-} from "@/lib/finance/categories";
+import { getPaymentModeLabel } from "@/lib/finance/accounts";
+import { getUserPaymentAccounts } from "@/lib/finance/accounts-server";
 import {
   getMoneyCreditLedger,
   MONTHLY_CREDIT_LIMIT_RUPEES,
@@ -23,7 +21,10 @@ export default function CreditPage() {
 
 async function CreditLedger() {
   await io();
-  const data = await getMoneyCreditLedger();
+  const [data, accounts] = await Promise.all([
+    getMoneyCreditLedger(),
+    getUserPaymentAccounts(),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -181,7 +182,7 @@ async function CreditLedger() {
                           : "—"}
                       </td>
                       <td className="px-4 py-4">
-                        {paymentModeLabel(item.paymentMode)}
+                        {getPaymentModeLabel(item.paymentMode, accounts)}
                       </td>
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-2">
@@ -217,18 +218,6 @@ async function CreditLedger() {
       )}
     </div>
   );
-}
-
-function paymentModeLabel(value: string) {
-  if (Object.hasOwn(TRANSACTION_PAYMENT_MODES, value)) {
-    return TRANSACTION_PAYMENT_MODES[
-      value as keyof typeof TRANSACTION_PAYMENT_MODES
-    ];
-  }
-  if (Object.hasOwn(PAYMENT_MODES, value)) {
-    return PAYMENT_MODES[value as keyof typeof PAYMENT_MODES];
-  }
-  return value.toUpperCase();
 }
 
 function SummaryCard({

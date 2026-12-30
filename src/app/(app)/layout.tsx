@@ -20,10 +20,7 @@ async function ProfileGate({ children }: { children: ReactNode }) {
     error: authError,
   } = await supabase.auth.getUser();
 
-  if (authError) {
-    throw authError;
-  }
-  if (!user) {
+  if (authError || !user) {
     redirect("/login");
   }
 

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { io } from "next/cache";
 import { CreditRepaymentForm } from "@/components/credit/credit-repayment-form";
 import { EntryPageShell } from "@/components/quick-actions/entry-page-shell";
+import { getUserPaymentAccounts } from "@/lib/finance/accounts-server";
 import { getMoneyCreditLedger } from "@/lib/finance/credit";
 import { formatRupees } from "@/lib/finance/format";
 
@@ -52,7 +53,10 @@ async function CreditRepaymentContent({ params }: CreditRepaymentPageProps) {
     );
   }
 
-  const ledger = await getMoneyCreditLedger();
+  const [ledger, accounts] = await Promise.all([
+    getMoneyCreditLedger(),
+    getUserPaymentAccounts(),
+  ]);
   const record = ledger.items.find((item) => item.id === creditId);
 
   if (!record) {
@@ -94,6 +98,7 @@ async function CreditRepaymentContent({ params }: CreditRepaymentPageProps) {
           creditId={record.id}
           remainingAmount={formatRupees(record.remainingAmount)}
           today={new Date().toISOString().slice(0, 10)}
+          accounts={accounts}
           clientMutationId={randomUUID()}
         />
       ) : (

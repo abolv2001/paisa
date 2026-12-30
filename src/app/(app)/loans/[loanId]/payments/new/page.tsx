@@ -4,6 +4,7 @@ import { io } from "next/cache";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LoanPaymentForm } from "@/components/loans/loan-payment-form";
+import { getUserPaymentAccounts } from "@/lib/finance/accounts-server";
 import { getLoanDetail, getLoanDisplayStatus } from "@/lib/finance/loans";
 import { formatRupees } from "@/lib/finance/transactions";
 
@@ -27,7 +28,10 @@ async function LoanPaymentContent({ params }: LoanPaymentPageProps) {
     notFound();
   }
 
-  const loan = await getLoanDetail(loanId);
+  const [loan, accounts] = await Promise.all([
+    getLoanDetail(loanId),
+    getUserPaymentAccounts(),
+  ]);
   if (!loan) {
     notFound();
   }
@@ -54,6 +58,7 @@ async function LoanPaymentContent({ params }: LoanPaymentPageProps) {
         <LoanPaymentForm
           loanId={loanId}
           today={new Date().toISOString().slice(0, 10)}
+          accounts={accounts}
           clientMutationId={randomUUID()}
           emiAmount={loan.emi_amount}
         />

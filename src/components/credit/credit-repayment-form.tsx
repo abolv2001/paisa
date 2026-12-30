@@ -5,7 +5,10 @@ import {
   recordCreditRepaymentAction,
   type CreditFormState,
 } from "@/app/actions/credit";
-import { TRANSACTION_PAYMENT_MODES } from "@/lib/finance/categories";
+import {
+  DEFAULT_PAYMENT_ACCOUNTS,
+  type PaymentAccountOption,
+} from "@/lib/finance/accounts";
 import {
   EntryActions,
   EntryFeedback,
@@ -18,11 +21,13 @@ export function CreditRepaymentForm({
   creditId,
   remainingAmount,
   today,
+  accounts = DEFAULT_PAYMENT_ACCOUNTS,
   clientMutationId,
 }: {
   creditId: string;
   remainingAmount: string;
   today: string;
+  accounts?: PaymentAccountOption[];
   clientMutationId: string;
 }) {
   const [state, formAction, isPending] = useActionState(
@@ -83,9 +88,9 @@ export function CreditRepaymentForm({
             <option value="" disabled>
               Choose an account
             </option>
-            {Object.entries(TRANSACTION_PAYMENT_MODES).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
+            {accounts.map((acc) => (
+              <option key={acc.id} value={acc.id}>
+                {acc.label}
               </option>
             ))}
           </select>

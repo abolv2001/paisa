@@ -1,10 +1,17 @@
 import Link from "next/link";
-import { TRANSACTION_PAYMENT_MODES } from "@/lib/finance/categories";
+import {
+  DEFAULT_PAYMENT_ACCOUNTS,
+  type PaymentAccountOption,
+} from "@/lib/finance/accounts";
 
 export const entryFieldClass =
   "w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition focus-visible:border-primary";
 
-export function PaymentModeField() {
+export function PaymentModeField({
+  accounts = DEFAULT_PAYMENT_ACCOUNTS,
+}: {
+  accounts?: PaymentAccountOption[];
+}) {
   return (
     <div className="space-y-2">
       <label htmlFor="payment-mode" className="text-sm font-medium">
@@ -18,8 +25,8 @@ export function PaymentModeField() {
         className={entryFieldClass}
       >
         <option value="" disabled>Choose an account</option>
-        {Object.entries(TRANSACTION_PAYMENT_MODES).map(([value, label]) => (
-          <option key={value} value={value}>{label}</option>
+        {accounts.map((acc) => (
+          <option key={acc.id} value={acc.id}>{acc.label}</option>
         ))}
       </select>
     </div>

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { io } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { EntryPageShell } from "@/components/quick-actions/entry-page-shell";
+import { getUserPaymentAccounts } from "@/lib/finance/accounts-server";
 import { ChittyPaymentForm } from "@/components/quick-actions/chitty-payment-form";
 
 type ChittyPaymentPageProps = {
@@ -23,11 +24,14 @@ async function ChittyPaymentContent({ searchParams }: ChittyPaymentPageProps) {
   const params = await searchParams;
   await io();
   const supabase = await createClient();
-  const { data: chitties, error } = await supabase
-    .from("chitties")
-    .select("id, name, monthly_installment, status")
-    .is("deleted_at", null)
-    .order("name", { ascending: true });
+  const [accounts, { data: chitties, error }] = await Promise.all([
+    getUserPaymentAccounts(),
+    supabase
+      .from("chitties")
+      .select("id, name, monthly_installment, status")
+      .is("deleted_at", null)
+      .order("name", { ascending: true }),
+  ]);
 
   if (error) {
     throw error;
@@ -44,6 +48,7 @@ async function ChittyPaymentContent({ searchParams }: ChittyPaymentPageProps) {
       <ChittyPaymentForm
         chitties={chitties ?? []}
         today={new Date().toISOString().slice(0, 10)}
+        accounts={accounts}
         clientMutationId={randomUUID()}
         saved={params.saved === "1"}
       />

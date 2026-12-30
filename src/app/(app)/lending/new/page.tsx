@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { randomUUID } from "node:crypto";
 import { io } from "next/cache";
 import { EntryPageShell } from "@/components/quick-actions/entry-page-shell";
+import { getUserPaymentAccounts } from "@/lib/finance/accounts-server";
 import { MoneyLentForm } from "@/components/quick-actions/money-lent-form";
 
 type MoneyLentPageProps = {
@@ -19,6 +20,7 @@ export default function MoneyLentPage({ searchParams }: MoneyLentPageProps) {
 async function MoneyLentContent({ searchParams }: MoneyLentPageProps) {
   const params = await searchParams;
   await io();
+  const accounts = await getUserPaymentAccounts();
 
   return (
     <EntryPageShell
@@ -30,6 +32,7 @@ async function MoneyLentContent({ searchParams }: MoneyLentPageProps) {
     >
       <MoneyLentForm
         today={new Date().toISOString().slice(0, 10)}
+        accounts={accounts}
         clientMutationId={randomUUID()}
         saved={params.saved === "1"}
       />

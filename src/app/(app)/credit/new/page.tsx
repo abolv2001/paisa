@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { io } from "next/cache";
 import { CreditForm } from "@/components/credit/credit-form";
 import { EntryPageShell } from "@/components/quick-actions/entry-page-shell";
+import { getUserPaymentAccounts } from "@/lib/finance/accounts-server";
 import { getMoneyCreditLedger } from "@/lib/finance/credit";
 
 export default function NewCreditPage() {
@@ -24,7 +25,10 @@ export default function NewCreditPage() {
 
 async function NewCreditContent() {
   await io();
-  const ledger = await getMoneyCreditLedger();
+  const [ledger, accounts] = await Promise.all([
+    getMoneyCreditLedger(),
+    getUserPaymentAccounts(),
+  ]);
   const today = new Date().toISOString().slice(0, 10);
 
   return (
@@ -37,6 +41,7 @@ async function NewCreditContent() {
     >
       <CreditForm
         today={today}
+        accounts={accounts}
         clientMutationId={randomUUID()}
         currentMonthBorrowed={ledger.currentMonthBorrowed}
       />

@@ -5,6 +5,7 @@ import {
   recordMoneyLentAction,
   type QuickEntryState,
 } from "@/app/actions/quick-entries";
+import type { PaymentAccountOption } from "@/lib/finance/accounts";
 import {
   EntryActions,
   EntryFeedback,
@@ -16,10 +17,12 @@ const initialState: QuickEntryState = {};
 
 export function MoneyLentForm({
   today,
+  accounts,
   clientMutationId,
   saved,
 }: {
   today: string;
+  accounts?: PaymentAccountOption[];
   clientMutationId: string;
   saved: boolean;
 }) {
@@ -52,7 +55,7 @@ export function MoneyLentForm({
         </div>
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
-        <PaymentModeField />
+        <PaymentModeField accounts={accounts} />
         <div className="space-y-2">
           <label htmlFor="expected-return-date" className="text-sm font-medium">Expected return date <span className="text-muted">(optional)</span></label>
           <input id="expected-return-date" name="expectedReturnDate" type="date" className={entryFieldClass} />

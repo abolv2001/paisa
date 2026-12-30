@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { io } from "next/cache";
 import { UpcomingPaymentsManager } from "@/components/upcoming/upcoming-payments-manager";
+import { getUserPaymentAccounts } from "@/lib/finance/accounts-server";
 import {
   getDefaultUpcomingMonth,
   getUpcomingPaymentsForMonth,
@@ -37,6 +38,9 @@ async function UpcomingContent({ searchParams }: UpcomingPageProps) {
       ? rawMonth
       : getDefaultUpcomingMonth();
 
-  const data = await getUpcomingPaymentsForMonth(targetMonth);
-  return <UpcomingPaymentsManager data={data} />;
+  const [data, accounts] = await Promise.all([
+    getUpcomingPaymentsForMonth(targetMonth),
+    getUserPaymentAccounts(),
+  ]);
+  return <UpcomingPaymentsManager data={data} accounts={accounts} />;
 }

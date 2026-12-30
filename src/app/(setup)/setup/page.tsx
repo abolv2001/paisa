@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { io } from "next/cache";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ProfileSetupForm } from "./profile-setup-form";
@@ -17,6 +18,7 @@ export default function SetupPage() {
 }
 
 async function ProfileSetupContent() {
+  await io();
   const supabase = await createClient();
   const {
     data: { user },
@@ -55,16 +57,15 @@ async function ProfileSetupContent() {
   }
 
   return (
-    <section className="w-full max-w-xl rounded-3xl border border-border bg-surface p-6 shadow-sm sm:p-8">
+    <section className="w-full max-w-2xl rounded-3xl border border-border bg-surface p-6 shadow-sm sm:p-8">
       <p className="text-xs font-semibold tracking-[0.14em] text-primary uppercase">
-        Getting started · Profile
+        Getting started · Workspace Setup
       </p>
       <h1 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">
-        Make Paiસ yours
+        Make Paiസ yours
       </h1>
       <p className="mt-3 text-sm leading-6 text-muted">
-        Add your name and, if you like, a contact number. No financial records
-        are created in this step.
+        Set up your profile, bank &amp; cash accounts, and income/expense categories. You can always customize these later in Settings.
       </p>
       <ProfileSetupForm
         initialFullName={profile.full_name ?? ""}

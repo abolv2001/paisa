@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { TRANSACTION_PAYMENT_MODES } from "@/lib/finance/categories";
+import { isValidPaymentModeKey } from "@/lib/finance/accounts";
 import { moneyToPaise, normalizeMoney } from "@/lib/finance/money";
 import { getDefaultUpcomingMonth } from "@/lib/finance/upcoming";
 import { createClient } from "@/lib/supabase/server";
@@ -22,10 +22,8 @@ function isValidDate(value: string) {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-function isPaymentMode(
-  value: string
-): value is keyof typeof TRANSACTION_PAYMENT_MODES {
-  return Object.hasOwn(TRANSACTION_PAYMENT_MODES, value);
+function isPaymentMode(value: string): boolean {
+  return isValidPaymentModeKey(value);
 }
 
 async function ensureFinanceCategory(

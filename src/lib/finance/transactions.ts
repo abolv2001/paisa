@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import { TRANSACTION_PAYMENT_MODES } from "@/lib/finance/categories";
+import type { PaymentAccountOption } from "@/lib/finance/accounts";
+import { getUserPaymentAccounts } from "@/lib/finance/accounts-server";
 import { moneyToPaise } from "@/lib/finance/money";
 
 const LEDGER_PAGE_SIZE = 1000;
@@ -62,6 +63,7 @@ export type TransactionLedgerData = {
   totalIncome: string;
   totalExpenses: string;
   netBalance: string;
+  accounts: PaymentAccountOption[];
   accountBalances: AccountBalanceItem[];
   categories: string[];
   entries: TransactionLedgerEntry[];
@@ -125,7 +127,10 @@ export async function getAccountTransfer(transferId: string) {
 }
 
 export async function getTransactionLedgerData(): Promise<TransactionLedgerData> {
-  const supabase = await createClient();
+  const [supabase, accounts] = await Promise.all([
+    createClient(),
+    getUserPaymentAccounts(),
+  ]);
 
   type RawTransactionRow = {
     id: string;
@@ -220,7 +225,7 @@ export async function getTransactionLedgerData(): Promise<TransactionLedgerData>
   let incomePaise = BigInt("0");
   let expensePaise = BigInt("0");
   const accountTotals = new Map<string, bigint>(
-    Object.keys(TRANSACTION_PAYMENT_MODES).map((mode) => [mode, BigInt("0")])
+    accounts.map((acc) => [acc.id, BigInt("0")])
   );
   const categorySet = new Set<string>();
 
@@ -338,13 +343,12 @@ export async function getTransactionLedgerData(): Promise<TransactionLedgerData>
     totalIncome: formatSignedPaise(incomePaise),
     totalExpenses: formatSignedPaise(expensePaise),
     netBalance: formatSignedPaise(incomePaise - expensePaise),
-    accountBalances: Object.entries(TRANSACTION_PAYMENT_MODES).map(
-      ([mode, label]) => ({
-        mode,
-        label,
-        balance: formatSignedPaise(accountTotals.get(mode) ?? BigInt("0")),
-      })
-    ),
+    accounts,
+    accountBalances: accounts.map((acc) => ({
+      mode: acc.id,
+      label: acc.label,
+      balance: formatSignedPaise(accountTotals.get(acc.id) ?? BigInt("0")),
+    })),
     categories: [...categorySet].sort((a, b) => a.localeCompare(b)),
     entries,
   };

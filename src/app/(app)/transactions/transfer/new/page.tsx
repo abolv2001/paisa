@@ -4,6 +4,7 @@ import { io } from "next/cache";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { TransferForm } from "@/components/transactions/transfer-form";
+import { getUserPaymentAccounts } from "@/lib/finance/accounts-server";
 
 export default function NewTransferPage() {
   return (
@@ -24,7 +25,10 @@ export default function NewTransferPage() {
 
 async function NewTransferContent() {
   await io();
-  const today = new Date().toISOString().slice(0, 10);
+  const [today, accounts] = [
+    new Date().toISOString().slice(0, 10),
+    await getUserPaymentAccounts(),
+  ];
 
   return (
     <div className="mx-auto w-full max-w-2xl">
@@ -45,7 +49,7 @@ async function NewTransferContent() {
         <p className="mt-2 text-sm leading-6 text-muted">
           Move money between SIB, CANARA, KOTAK, and CASH without affecting your income or expense totals.
         </p>
-        <TransferForm today={today} clientMutationId={randomUUID()} />
+        <TransferForm today={today} accounts={accounts} clientMutationId={randomUUID()} />
       </section>
     </div>
   );

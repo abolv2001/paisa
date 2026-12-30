@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { TRANSACTION_PAYMENT_MODES } from "@/lib/finance/categories";
+import { isValidPaymentModeKey } from "@/lib/finance/accounts";
 import {
   calculateEmi,
   calculateLoanPaymentSplit,
@@ -38,10 +38,8 @@ function isPositiveInteger(value: string, max: number) {
   return /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max;
 }
 
-function isLoanPaymentMode(
-  value: string
-): value is keyof typeof TRANSACTION_PAYMENT_MODES {
-  return Object.hasOwn(TRANSACTION_PAYMENT_MODES, value);
+function isLoanPaymentMode(value: string): boolean {
+  return isValidPaymentModeKey(value);
 }
 
 function hasOnlyStringValues<T extends Record<string, unknown>>(

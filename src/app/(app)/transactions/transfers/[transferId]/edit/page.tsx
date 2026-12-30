@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { TransferForm } from "@/components/transactions/transfer-form";
+import { getUserPaymentAccounts } from "@/lib/finance/accounts-server";
 import { getAccountTransfer } from "@/lib/finance/transactions";
 
 type EditTransferPageProps = {
@@ -35,7 +36,10 @@ async function EditTransferContent({ params }: EditTransferPageProps) {
     notFound();
   }
 
-  const transfer = await getAccountTransfer(transferId);
+  const [transfer, accounts] = await Promise.all([
+    getAccountTransfer(transferId),
+    getUserPaymentAccounts(),
+  ]);
   if (!transfer) {
     notFound();
   }
@@ -60,6 +64,7 @@ async function EditTransferContent({ params }: EditTransferPageProps) {
         </h1>
         <TransferForm
           today={today}
+          accounts={accounts}
           transferId={transfer.id}
           initialValues={{
             fromMode: transfer.from_mode,

@@ -13,10 +13,7 @@ import {
   Scale,
   Wallet,
 } from "lucide-react";
-import {
-  PAYMENT_MODES,
-  TRANSACTION_PAYMENT_MODES,
-} from "@/lib/finance/categories";
+import { getPaymentModeLabel } from "@/lib/finance/accounts";
 import { formatRupees, formatTransactionDate } from "@/lib/finance/format";
 import type { TransactionLedgerData } from "@/lib/finance/transactions";
 
@@ -28,22 +25,6 @@ const ACCOUNT_BADGE_STYLES: Record<string, string> = {
   canara: "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300",
   kotak: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
 };
-
-function getModeLabel(mode: string | null) {
-  if (!mode) {
-    return "—";
-  }
-  const normalized = mode.toLowerCase().trim();
-  if (Object.hasOwn(TRANSACTION_PAYMENT_MODES, normalized)) {
-    return TRANSACTION_PAYMENT_MODES[
-      normalized as keyof typeof TRANSACTION_PAYMENT_MODES
-    ];
-  }
-  if (Object.hasOwn(PAYMENT_MODES, normalized)) {
-    return PAYMENT_MODES[normalized as keyof typeof PAYMENT_MODES];
-  }
-  return mode.toUpperCase();
-}
 
 function getModeBadgeClass(mode: string | null) {
   if (!mode) {
@@ -199,6 +180,12 @@ export function TransactionsLedger({
         <div className="flex items-center gap-2 text-sm font-medium text-muted">
           <Wallet aria-hidden="true" size={17} className="text-primary" />
           <span>Account Balances:</span>
+          <Link
+            href="/settings#payment"
+            className="ml-1 text-xs font-semibold text-primary underline-offset-4 hover:underline"
+          >
+            + Manage
+          </Link>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           {data.accountBalances.map((account) => (
@@ -279,13 +266,11 @@ export function TransactionsLedger({
               className="min-h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none transition focus-visible:border-primary"
             >
               <option value="all">All Modes</option>
-              {Object.entries(TRANSACTION_PAYMENT_MODES).map(
-                ([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                )
-              )}
+              {data.accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.label}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -489,7 +474,7 @@ export function TransactionsLedger({
                                   entry.fromMode
                                 )}`}
                               >
-                                {getModeLabel(entry.fromMode)}
+                                {getPaymentModeLabel(entry.fromMode, data.accounts)}
                               </span>
                               <ArrowRight
                                 aria-hidden="true"
@@ -501,7 +486,7 @@ export function TransactionsLedger({
                                   entry.toMode
                                 )}`}
                               >
-                                {getModeLabel(entry.toMode)}
+                                {getPaymentModeLabel(entry.toMode, data.accounts)}
                               </span>
                             </div>
                           ) : (
@@ -510,7 +495,7 @@ export function TransactionsLedger({
                                 entry.mode
                               )}`}
                             >
-                              {getModeLabel(entry.mode)}
+                              {getPaymentModeLabel(entry.mode, data.accounts)}
                             </span>
                           )}
                         </td>

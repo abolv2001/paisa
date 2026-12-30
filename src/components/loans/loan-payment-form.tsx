@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { createLoanPaymentAction, type LoanFormState } from "@/app/actions/loans";
-import { TRANSACTION_PAYMENT_MODES } from "@/lib/finance/categories";
+import {
+  DEFAULT_PAYMENT_ACCOUNTS,
+  type PaymentAccountOption,
+} from "@/lib/finance/accounts";
 
 const initialState: LoanFormState = {};
 const fieldClass =
@@ -12,11 +15,13 @@ const fieldClass =
 export function LoanPaymentForm({
   loanId,
   today,
+  accounts = DEFAULT_PAYMENT_ACCOUNTS,
   clientMutationId,
   emiAmount,
 }: {
   loanId: string;
   today: string;
+  accounts?: PaymentAccountOption[];
   clientMutationId: string;
   emiAmount: string | number;
 }) {
@@ -41,7 +46,7 @@ export function LoanPaymentForm({
           <label htmlFor="payment-mode" className="text-sm font-medium">Paid via</label>
           <select id="payment-mode" name="paymentMode" required defaultValue="" className={fieldClass}>
             <option value="" disabled>Choose an account</option>
-            {Object.entries(TRANSACTION_PAYMENT_MODES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {accounts.map((acc) => <option key={acc.id} value={acc.id}>{acc.label}</option>)}
           </select>
         </div>
         <div className="space-y-2">

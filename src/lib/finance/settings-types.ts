@@ -1,3 +1,8 @@
+import {
+  DEFAULT_PAYMENT_ACCOUNTS,
+  type PaymentAccountOption,
+} from "@/lib/finance/accounts";
+
 export type DashboardCardId =
   | "total_outstanding_debt"
   | "monthly_emi"
@@ -54,6 +59,7 @@ export type UserPreferences = {
   defaultReportsPeriod: "monthly" | "quarterly" | "yearly";
   defaultDashboardPeriod: "monthly" | "quarterly" | "yearly";
   defaultPaymentMode: "cash" | "upi" | "bank_transfer";
+  paymentAccounts: PaymentAccountOption[];
   notifications: {
     emiReminders: boolean;
     insuranceReminders: boolean;
@@ -118,6 +124,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   defaultReportsPeriod: "monthly",
   defaultDashboardPeriod: "monthly",
   defaultPaymentMode: "upi",
+  paymentAccounts: DEFAULT_PAYMENT_ACCOUNTS,
   notifications: {
     emiReminders: true,
     insuranceReminders: true,
@@ -184,6 +191,18 @@ export function mergeUserPreferences(
       raw.defaultPaymentMode === "cash" || raw.defaultPaymentMode === "bank_transfer"
         ? raw.defaultPaymentMode
         : "upi",
+    paymentAccounts:
+      Array.isArray(raw.paymentAccounts) && raw.paymentAccounts.length > 0
+        ? raw.paymentAccounts
+            .filter(
+              (a): a is PaymentAccountOption =>
+                typeof a?.id === "string" &&
+                a.id.trim().length > 0 &&
+                typeof a?.label === "string" &&
+                a.label.trim().length > 0
+            )
+            .map((a) => ({ id: a.id.trim().toLowerCase(), label: a.label.trim() }))
+        : DEFAULT_PAYMENT_ACCOUNTS,
     notifications: {
       emiReminders: raw.notifications?.emiReminders ?? true,
       insuranceReminders: raw.notifications?.insuranceReminders ?? true,

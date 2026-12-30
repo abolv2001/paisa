@@ -1,12 +1,10 @@
 import { Suspense } from "react";
+import { io } from "next/cache";
 import Link from "next/link";
 import { Plus, WalletCards } from "lucide-react";
 import { formatRupees, formatTransactionDate } from "@/lib/finance/transactions";
 import { moneyToPaise } from "@/lib/finance/money";
-import {
-  PAYMENT_MODES,
-  TRANSACTION_PAYMENT_MODES,
-} from "@/lib/finance/categories";
+import { getPaymentModeLabel } from "@/lib/finance/accounts";
 import {
   getLoanDisplayStatus,
   getLoans,
@@ -46,18 +44,7 @@ function sumOutstandingBalances(amounts: Array<string | number>) {
 }
 
 function paymentModeLabel(value: string | null) {
-  if (!value) {
-    return "—";
-  }
-  if (Object.hasOwn(TRANSACTION_PAYMENT_MODES, value)) {
-    return TRANSACTION_PAYMENT_MODES[
-      value as keyof typeof TRANSACTION_PAYMENT_MODES
-    ];
-  }
-  if (Object.hasOwn(PAYMENT_MODES, value)) {
-    return PAYMENT_MODES[value as keyof typeof PAYMENT_MODES];
-  }
-  return value;
+  return getPaymentModeLabel(value);
 }
 
 export default function LoansPage() {
@@ -69,6 +56,7 @@ export default function LoansPage() {
 }
 
 async function LoanList() {
+  await io();
   const loans = await getLoans();
   const totalBorrowed = sumAmounts(
     loans.map((loan) => loan.principal_amount)

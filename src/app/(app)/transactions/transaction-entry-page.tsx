@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { TransactionForm } from "@/components/transactions/transaction-form";
+import { getUserPaymentAccounts } from "@/lib/finance/accounts-server";
 import type { FinanceTransactionType } from "@/lib/finance/categories";
 import { createClient } from "@/lib/supabase/server";
 
@@ -10,12 +11,15 @@ export async function TransactionEntryPage({
   transactionType: FinanceTransactionType;
 }) {
   const supabase = await createClient();
-  const { data: categories, error } = await supabase
-    .from("finance_categories")
-    .select("name")
-    .eq("category_type", transactionType)
-    .is("deleted_at", null)
-    .order("name");
+  const [accounts, { data: categories, error }] = await Promise.all([
+    getUserPaymentAccounts(),
+    supabase
+      .from("finance_categories")
+      .select("name")
+      .eq("category_type", transactionType)
+      .is("deleted_at", null)
+      .order("name"),
+  ]);
 
   if (error) {
     throw error;
@@ -46,6 +50,7 @@ export async function TransactionEntryPage({
           transactionType={transactionType}
           categories={categories.map((category) => category.name)}
           today={today}
+          accounts={accounts}
           clientMutationId={randomUUID()}
         />
       </section>

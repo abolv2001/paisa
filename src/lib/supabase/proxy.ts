@@ -57,7 +57,11 @@ export async function updateSession(request: NextRequest) {
 
   const { data, error } = await supabase.auth.getClaims();
   if (error) {
-    throw error;
+    request.cookies.getAll().forEach((cookie) => {
+      if (cookie.name.startsWith("sb-")) {
+        response.cookies.delete(cookie.name);
+      }
+    });
   }
 
   const pathname = request.nextUrl.pathname;
@@ -70,7 +74,7 @@ export async function updateSession(request: NextRequest) {
     pathname === "/login" ||
     pathname === "/signup" ||
     pathname === "/forgot-password";
-  const hasSession = Boolean(data?.claims);
+  const hasSession = Boolean(!error && data?.claims);
 
   if (!hasSession && !isPublicRoute) {
     const loginUrl = request.nextUrl.clone();

@@ -3,10 +3,9 @@
 import { redirect } from "next/navigation";
 import {
   DEFAULT_TRANSACTION_CATEGORIES,
-  PAYMENT_MODES,
-  TRANSACTION_PAYMENT_MODES,
   type FinanceTransactionType,
 } from "@/lib/finance/categories";
+import { isValidPaymentModeKey } from "@/lib/finance/accounts";
 import { normalizeMoney } from "@/lib/finance/money";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,8 +22,8 @@ function isValidDate(value: string) {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-function isPaymentMode(value: string): value is keyof typeof TRANSACTION_PAYMENT_MODES {
-  return Object.hasOwn(TRANSACTION_PAYMENT_MODES, value);
+function isPaymentMode(value: string): boolean {
+  return isValidPaymentModeKey(value);
 }
 
 export async function createFinanceTransactionAction(
@@ -236,10 +235,7 @@ export async function updateFinanceTransactionAction(
   if (!isValidDate(transactionDate)) {
     return { error: "Choose a valid transaction date." };
   }
-  if (
-    !isPaymentMode(paymentModeValue) &&
-    !Object.hasOwn(PAYMENT_MODES, paymentModeValue)
-  ) {
+  if (!isPaymentMode(paymentModeValue)) {
     return { error: "Choose a valid payment mode." };
   }
   if (notes.length > 2000) {

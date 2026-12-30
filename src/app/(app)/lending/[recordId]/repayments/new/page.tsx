@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { io } from "next/cache";
 import { formatRupees } from "@/lib/finance/transactions";
 import { getLendingLedger } from "@/lib/finance/managed-ledgers";
+import { getUserPaymentAccounts } from "@/lib/finance/accounts-server";
 import { EntryPageShell } from "@/components/quick-actions/entry-page-shell";
 import { LendingRepaymentForm } from "@/components/lending/lending-repayment-form";
 
@@ -52,7 +53,10 @@ async function LendingRepaymentContent({
     );
   }
 
-  const records = await getLendingLedger();
+  const [records, accounts] = await Promise.all([
+    getLendingLedger(),
+    getUserPaymentAccounts(),
+  ]);
   const record = records.find((item) => item.id === recordId);
   if (!record) {
     return (
@@ -93,6 +97,7 @@ async function LendingRepaymentContent({
           lendingRecordId={record.id}
           remainingAmount={formatRupees(record.remaining_amount)}
           today={new Date().toISOString().slice(0, 10)}
+          accounts={accounts}
           clientMutationId={randomUUID()}
         />
       ) : (

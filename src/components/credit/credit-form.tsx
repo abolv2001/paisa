@@ -8,7 +8,10 @@ import {
   updateMoneyCreditAction,
   type CreditFormState,
 } from "@/app/actions/credit";
-import { TRANSACTION_PAYMENT_MODES } from "@/lib/finance/categories";
+import {
+  DEFAULT_PAYMENT_ACCOUNTS,
+  type PaymentAccountOption,
+} from "@/lib/finance/accounts";
 import { formatRupees } from "@/lib/finance/format";
 import {
   EntryActions,
@@ -20,12 +23,14 @@ const initialState: CreditFormState = {};
 
 export function CreditForm({
   today,
+  accounts = DEFAULT_PAYMENT_ACCOUNTS,
   clientMutationId,
   currentMonthBorrowed,
   creditId,
   initialValues,
 }: {
   today: string;
+  accounts?: PaymentAccountOption[];
   clientMutationId?: string;
   currentMonthBorrowed: string;
   creditId?: string;
@@ -129,9 +134,9 @@ export function CreditForm({
             <option value="" disabled>
               Choose an account
             </option>
-            {Object.entries(TRANSACTION_PAYMENT_MODES).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
+            {accounts.map((acc) => (
+              <option key={acc.id} value={acc.id}>
+                {acc.label}
               </option>
             ))}
           </select>

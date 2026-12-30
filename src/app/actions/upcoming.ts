@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { TRANSACTION_PAYMENT_MODES } from "@/lib/finance/categories";
+import { isValidPaymentModeKey } from "@/lib/finance/accounts";
 import { calculateLoanPaymentSplit } from "@/lib/finance/loan-calculations";
 import { moneyToPaise, normalizeMoney } from "@/lib/finance/money";
 import { createClient } from "@/lib/supabase/server";
@@ -99,10 +99,10 @@ export async function markUpcomingPaymentAction(input: {
     return { ok: false, message: "Upcoming payment record not found." };
   }
 
-  const rawPaymentMode = (input.paymentMode ?? "sib").toLowerCase().trim();
-  const paymentMode = Object.hasOwn(TRANSACTION_PAYMENT_MODES, rawPaymentMode)
+  const rawPaymentMode = (input.paymentMode ?? "cash").toLowerCase().trim();
+  const paymentMode = isValidPaymentModeKey(rawPaymentMode)
     ? rawPaymentMode
-    : "sib";
+    : "cash";
 
   const plannedPaise = moneyToPaise(String(row.planned_amount)) ?? BigInt("0");
   const currentPaidPaise = moneyToPaise(String(row.paid_amount)) ?? BigInt("0");

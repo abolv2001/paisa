@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { getUserPaymentAccounts } from "@/lib/finance/accounts-server";
 import { moneyToPaise } from "@/lib/finance/money";
-import { TRANSACTION_PAYMENT_MODES } from "@/lib/finance/categories";
 import {
   formatMonthLabel,
   getTrailingMonths,
@@ -317,7 +317,10 @@ async function fetchAllRows<T>(
 export async function getAnalyticsReport(
   period: ReportPeriod
 ): Promise<AnalyticsReport> {
-  const supabase = await createClient();
+  const [supabase, userAccounts] = await Promise.all([
+    createClient(),
+    getUserPaymentAccounts(),
+  ]);
 
   type RawTx = {
     id: string;
@@ -630,7 +633,7 @@ export async function getAnalyticsReport(
 
   // 1. Account balances (all-time up to endDateInclusive) & Period Income/Expense
   const accountTotals = new Map<string, bigint>(
-    Object.keys(TRANSACTION_PAYMENT_MODES).map((mode) => [mode, BigInt("0")])
+    userAccounts.map((acc) => [acc.id, BigInt("0")])
   );
 
   let periodIncome = BigInt("0");
@@ -1179,10 +1182,11 @@ export async function getAnalyticsReport(
 
     // Liquid cash/bank up to cutoff
     let liquid = BigInt("0");
+    const accountIdSet = new Set(userAccounts.map((a) => a.id));
     for (const tx of transactions) {
       if (tx.transaction_date <= cutoff) {
         const mode = tx.payment_mode?.toLowerCase().trim() ?? "";
-        if (Object.hasOwn(TRANSACTION_PAYMENT_MODES, mode)) {
+        if (accountIdSet.has(mode)) {
           const amt = toPaise(tx.amount, `tx ${tx.id}`);
           liquid += tx.transaction_type === "income" ? amt : -amt;
         }
@@ -1332,13 +1336,11 @@ export async function getAnalyticsReport(
       totalReceivables: formatPaise(outstandingReceivables),
       netWorth: formatPaise(netWorth),
     },
-    accountBalances: Object.entries(TRANSACTION_PAYMENT_MODES).map(
-      ([mode, label]) => ({
-        mode,
-        label,
-        balance: formatPaise(accountTotals.get(mode) ?? BigInt("0")),
-      })
-    ),
+    accountBalances: userAccounts.map((acc) => ({
+      mode: acc.id,
+      label: acc.label,
+      balance: formatPaise(accountTotals.get(acc.id) ?? BigInt("0")),
+    })),
     incomeAndExpense: {
       monthlySeries,
       incomeSources,

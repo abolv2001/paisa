@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { TransactionForm } from "@/components/transactions/transaction-form";
+import { getUserPaymentAccounts } from "@/lib/finance/accounts-server";
 import { getFinanceTransaction } from "@/lib/finance/transactions";
 import { createClient } from "@/lib/supabase/server";
 
@@ -35,7 +36,10 @@ async function EditTransactionContent({ params }: EditTransactionPageProps) {
     notFound();
   }
 
-  const transaction = await getFinanceTransaction(transactionId);
+  const [transaction, accounts] = await Promise.all([
+    getFinanceTransaction(transactionId),
+    getUserPaymentAccounts(),
+  ]);
   if (!transaction) {
     notFound();
   }
@@ -76,6 +80,7 @@ async function EditTransactionContent({ params }: EditTransactionPageProps) {
           transactionType={transaction.transaction_type}
           categories={categories.map((category) => category.name)}
           today={today}
+          accounts={accounts}
           transactionId={transaction.id}
           initialValues={{
             description: transaction.description,

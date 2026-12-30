@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { io } from "next/cache";
 import Link from "next/link";
 import { ArrowLeftRight } from "lucide-react";
 import { TransactionsLedger } from "@/components/transactions/transactions-ledger";
@@ -50,6 +51,7 @@ export default function TransactionsPage() {
 }
 
 async function TransactionsLedgerContent() {
+  await io();
   const data = await getTransactionLedgerData();
   return <TransactionsLedger data={data} />;
 }

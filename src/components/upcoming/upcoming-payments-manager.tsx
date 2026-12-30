@@ -20,7 +20,10 @@ import {
 } from "@/app/actions/upcoming";
 import { formatRupees, formatTransactionDate } from "@/lib/finance/format";
 import { formatMonthLabel } from "@/lib/finance/report-period";
-import { TRANSACTION_PAYMENT_MODES } from "@/lib/finance/categories";
+import {
+  DEFAULT_PAYMENT_ACCOUNTS,
+  type PaymentAccountOption,
+} from "@/lib/finance/accounts";
 import {
   UPCOMING_CATEGORIES,
   type UpcomingPaymentsData,
@@ -29,8 +32,10 @@ import { ProgressMeter } from "@/components/reports/report-charts";
 
 export function UpcomingPaymentsManager({
   data,
+  accounts = DEFAULT_PAYMENT_ACCOUNTS,
 }: {
   data: UpcomingPaymentsData;
+  accounts?: PaymentAccountOption[];
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -48,7 +53,7 @@ export function UpcomingPaymentsManager({
   const [rowModes, setRowModes] = useState<Record<string, string>>({});
 
   function getRowMode(id: string) {
-    return rowModes[id] ?? "sib";
+    return rowModes[id] ?? accounts[0]?.id ?? "cash";
   }
 
   function handleMonthChange(nextMonth: string) {
@@ -367,13 +372,11 @@ export function UpcomingPaymentsManager({
                               }
                               className="min-h-7 rounded-lg border border-border bg-background px-2 text-xs font-semibold outline-none focus-visible:border-primary"
                             >
-                              {Object.entries(TRANSACTION_PAYMENT_MODES).map(
-                                ([val, label]) => (
-                                  <option key={val} value={val}>
-                                    {label}
-                                  </option>
-                                )
-                              )}
+                              {accounts.map((acc) => (
+                                <option key={acc.id} value={acc.id}>
+                                  {acc.label}
+                                </option>
+                              ))}
                             </select>
                             <input
                               type="text"
@@ -428,13 +431,11 @@ export function UpcomingPaymentsManager({
                                   }
                                   className="min-h-7 rounded-lg border border-border bg-background px-2 text-xs font-semibold outline-none focus-visible:border-primary"
                                 >
-                                  {Object.entries(TRANSACTION_PAYMENT_MODES).map(
-                                    ([val, label]) => (
-                                      <option key={val} value={val}>
-                                        {label}
-                                      </option>
-                                    )
-                                  )}
+                                  {accounts.map((acc) => (
+                                    <option key={acc.id} value={acc.id}>
+                                      {acc.label}
+                                    </option>
+                                  ))}
                                 </select>
                                 <button
                                   type="button"

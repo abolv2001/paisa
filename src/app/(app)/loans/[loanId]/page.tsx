@@ -8,10 +8,7 @@ import {
   getLoanDisplayStatus,
   LOAN_TYPE_LABELS,
 } from "@/lib/finance/loans";
-import {
-  PAYMENT_MODES,
-  TRANSACTION_PAYMENT_MODES,
-} from "@/lib/finance/categories";
+import { getPaymentModeLabel } from "@/lib/finance/accounts";
 
 type LoanDetailPageProps = {
   params: Promise<{ loanId: string }>;
@@ -112,13 +109,7 @@ async function LoanDetailContent({ params }: LoanDetailPageProps) {
                     {payment.payment_mode && (
                       <>
                         {" · "}
-                        {TRANSACTION_PAYMENT_MODES[
-                          payment.payment_mode as keyof typeof TRANSACTION_PAYMENT_MODES
-                        ] ??
-                          PAYMENT_MODES[
-                            payment.payment_mode as keyof typeof PAYMENT_MODES
-                          ] ??
-                          payment.payment_mode}
+                        {getPaymentModeLabel(payment.payment_mode)}
                       </>
                     )}
                   </p>
